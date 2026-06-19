@@ -1,5 +1,5 @@
 // config/env.test.ts
-import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
+import { describe, test, expect, afterEach } from 'bun:test';
 import { env } from './env';
 
 describe('env.anthropicApiKey', () => {
@@ -21,6 +21,12 @@ describe('env.anthropicApiKey', () => {
 });
 
 describe('env.stirlingBaseUrl', () => {
+  const original = process.env.STIRLING_PDF_URL;
+  afterEach(() => {
+    if (original === undefined) delete process.env.STIRLING_PDF_URL;
+    else process.env.STIRLING_PDF_URL = original;
+  });
+
   test('defaults to http://localhost:8080 when unset', () => {
     delete process.env.STIRLING_PDF_URL;
     expect(env.stirlingBaseUrl()).toBe('http://localhost:8080');
@@ -29,6 +35,5 @@ describe('env.stirlingBaseUrl', () => {
   test('uses STIRLING_PDF_URL when set', () => {
     process.env.STIRLING_PDF_URL = 'http://example.com';
     expect(env.stirlingBaseUrl()).toBe('http://example.com');
-    delete process.env.STIRLING_PDF_URL;
   });
 });
