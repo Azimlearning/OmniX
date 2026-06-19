@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import type { Database } from 'bun:sqlite';
+import type { SqliteDatabase } from './types';
 
 export type Module = 'pdf' | 'video' | 'image' | 'face';
 export type JobStatus = 'pending' | 'running' | 'done' | 'failed';
@@ -19,7 +19,7 @@ export interface Job {
 }
 
 export function createJob(
-  db: Database,
+  db: SqliteDatabase,
   params: { module: Module; type: string; input_path?: string }
 ): Job {
   const id = randomUUID();
@@ -29,13 +29,13 @@ export function createJob(
   return getJob(db, id)!;
 }
 
-export function getJob(db: Database, id: string): Job | undefined {
+export function getJob(db: SqliteDatabase, id: string): Job | undefined {
   const row = db.prepare(`SELECT * FROM jobs WHERE id = ?`).get(id) as Job | null;
   return row ?? undefined;
 }
 
 export function updateJobStatus(
-  db: Database,
+  db: SqliteDatabase,
   id: string,
   status: JobStatus,
   fields: Partial<Pick<Job, 'output_path' | 'provider' | 'cost_estimate' | 'error'>> = {}
