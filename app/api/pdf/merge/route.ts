@@ -10,7 +10,13 @@ import { env } from '@/config/env';
 const WORKSPACE = process.env.OMNIX_WORKSPACE_DIR ?? join(homedir(), 'OmniX', 'workspace');
 
 export async function POST(req: NextRequest) {
-  const formData = await req.formData();
+  let formData: FormData;
+  try {
+    formData = await req.formData();
+  } catch {
+    return NextResponse.json({ error: 'Invalid form data' }, { status: 400 });
+  }
+
   const files = formData.getAll('files') as File[];
   if (files.length < 2) {
     return NextResponse.json({ error: 'Provide at least 2 PDF files to merge' }, { status: 400 });
