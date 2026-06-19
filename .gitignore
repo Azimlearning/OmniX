@@ -1,0 +1,27 @@
+# External source projects — reproduced by scripts/clone-sources.sh, never committed
+vendor/
+engines/
+reference/
+
+# Secrets & env
+.env
+.env.local
+.env.*.local
+
+# Local data / generated
+node_modules/
+.next/
+out/
+dist/
+omnix.db
+workspace/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+
+# Next.js / TypeScript build artifacts
+*.tsbuildinfo
+next-env.d.ts
+.vercel
