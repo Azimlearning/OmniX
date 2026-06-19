@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
 
     const outDir = join(WORKSPACE, 'pdf');
     await mkdir(outDir, { recursive: true });
+    // Stirling's split-pages endpoint returns multiple files (one per split point) zipped together — unlike every other operation here, which returns a single PDF.
     const outPath = join(outDir, `split-${job.id}.zip`);
     await writeFile(outPath, split);
 
