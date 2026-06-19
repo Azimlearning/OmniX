@@ -5,7 +5,14 @@ import { runChain } from '@/lib/providers/router';
 import { analyzeDocumentChain } from '@/config/providers';
 
 export async function POST(req: NextRequest) {
-  const { text, instruction } = await req.json();
+  let body: { text?: string; instruction?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  const { text, instruction } = body;
   if (!text || !instruction) {
     return NextResponse.json({ error: 'text and instruction are required' }, { status: 400 });
   }
