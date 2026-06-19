@@ -1,11 +1,12 @@
 # OmniX — Claude Context
 
-> Read this file at the start of every session, then skim `refdocs/OmniX-PRD.md`. OmniX is a **single-user, local-first AI creative super-tool** (PDF · Video · Image · Face) with a Next.js frontend, local Docker/CLI services, and pay-per-use cloud AI. The PRD is the source of truth — this file is the short operating brief. Keep it short.
+> Read this file at the start of every session, then check `refdocs/STATUS.md` for where we are, then skim `refdocs/OmniX-PRD.md`. OmniX is a **single-user, local-first AI creative super-tool** (PDF · Video · Image · Face) with a Next.js frontend, local Docker/CLI services, and pay-per-use cloud AI. The PRD is the source of truth — this file is the short operating brief. Keep it short.
 
 ---
 
 ## Order of authority (when docs conflict, surface it — don't resolve silently)
 
+0. `refdocs/STATUS.md` — **where we are right now.** Phase checklist + current module's function-by-function progress. Check this first, every session.
 1. `refdocs/OmniX-PRD.md` — **what & why.** Owns scope, the 4 modules, architecture, provider strategy, roadmap, Decision Log.
 2. `refdocs/changelog/DECISIONS.md` — **settled calls.** Read before re-debating an architectural choice.
 3. `refdocs/plans/*.md` — **what to build & why** (produced by the planning skill).
