@@ -62,6 +62,9 @@ export function createStirlingClient({ baseUrl, fetchFn = fetch }: StirlingClien
         singleOrMultiple: 'single',
       }),
 
+    // Fixed defaults for a simple personal-tool watermark (not user-tunable yet — see PRD §5.1):
+    // fontSize in points, rotation in degrees, opacity 0-100 (50 = half-transparent),
+    // widthSpacer/heightSpacer in pixels (tiling gap between repeated watermark instances).
     addWatermark: (file: StirlingFile, watermarkText: string) =>
       postMultipart('/api/v1/security/add-watermark', 'add-watermark', [file], {
         watermarkType: 'text',
