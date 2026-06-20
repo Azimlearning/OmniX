@@ -17,7 +17,10 @@ export function createStirlingClient({ baseUrl, fetchFn = fetch }: StirlingClien
   ): Promise<Buffer> {
     const form = new FormData();
     for (const f of files) {
-      form.append('fileInput', new Blob([Uint8Array.from(f.buffer)]), f.name);
+      // Content-Type matters here: confirmed live against Stirling 2.13.1 — convert-pdf-to-word
+      // (and likely other format-sensitive endpoints) reject an untyped Blob with a bare 400,
+      // while merge/split/rotate etc. don't care. Always declare it.
+      form.append('fileInput', new Blob([Uint8Array.from(f.buffer)], { type: 'application/pdf' }), f.name);
     }
     for (const [key, value] of Object.entries(fields)) {
       if (Array.isArray(value)) {
@@ -62,18 +65,27 @@ export function createStirlingClient({ baseUrl, fetchFn = fetch }: StirlingClien
         singleOrMultiple: 'single',
       }),
 
-    // Fixed defaults for a simple personal-tool watermark (not user-tunable yet — see PRD §5.1):
-    // fontSize in points, rotation in degrees, opacity 0-100 (50 = half-transparent),
-    // widthSpacer/heightSpacer in pixels (tiling gap between repeated watermark instances).
+    // Fixed defaults for a simple personal-tool watermark (not user-tunable yet — see PRD §5.1).
+    // ALL of these are sent explicitly because Stirling 2.13.1 does NOT apply the "default" values
+    // shown in its OpenAPI schema when a multipart field is omitted — omitting any of them throws a
+    // raw server-side NullPointerException, not a clean 400. Verified live by binary-searching the fields:
+    //   - alphabet omitted   → NPE in String.hashCode() (the font-selection switch)
+    //   - customColor omitted → NPE in String.startsWith() (the hex-color parser)
+    //   - convertPDFToImage omitted → NPE
+    //   - opacity is a 0.0-1.0 float (NOT 0-100 — an earlier guess was wrong and silently out of range)
+    // fontSize in points, rotation in degrees, widthSpacer/heightSpacer in px (tiling gap).
     addWatermark: (file: StirlingFile, watermarkText: string) =>
       postMultipart('/api/v1/security/add-watermark', 'add-watermark', [file], {
         watermarkType: 'text',
         watermarkText,
+        alphabet: 'roman',
         fontSize: '30',
         rotation: '45',
-        opacity: '50',
+        opacity: '0.5',
         widthSpacer: '50',
         heightSpacer: '50',
+        customColor: '#d3d3d3',
+        convertPDFToImage: 'false',
       }),
 
     autoRedact: (file: StirlingFile, listOfText: string) =>
