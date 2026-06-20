@@ -28,7 +28,11 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      {/* suppressHydrationWarning: browser extensions (e.g. Grammarly) inject attributes like
+          data-gr-ext-installed onto <body> before React hydrates, causing a harmless SSR/client
+          attribute mismatch. This suppresses the warning for <body>'s own attributes ONLY — it does
+          not hide real hydration bugs in the component tree below. */}
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <header className="border-b p-4 flex gap-6">
           <strong>OmniX</strong>
           <nav className="flex gap-4">
