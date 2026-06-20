@@ -72,6 +72,7 @@ function FileOpSection({
   fields?: FieldConfig[];
   outputHint?: string;
 }) {
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const [files, setFiles] = useState<FileList | null>(null);
   const [fieldValues, setFieldValues] = useState<Record<string, string>>(
     Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? '']))
@@ -120,11 +121,11 @@ function FileOpSection({
       <input type="file" accept="application/pdf" multiple={multiple} onChange={(e) => setFiles(e.target.files)} />
       {fields.map((f) => (
         <div key={f.name}>
-          <label htmlFor={`${title}-${f.name}`} className="block text-sm font-medium">
+          <label htmlFor={`${slug}-${f.name}`} className="block text-sm font-medium">
             {f.label}
           </label>
           <input
-            id={`${title}-${f.name}`}
+            id={`${slug}-${f.name}`}
             type={f.type ?? 'text'}
             className="w-full border p-2"
             placeholder={f.placeholder}
