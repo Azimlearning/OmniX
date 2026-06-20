@@ -11,7 +11,7 @@
 | Phase | Module | Status |
 |---|---|---|
 | **P0** | Foundation (Next.js shell, SQLite job model, provider router, Docker Compose) | ✅ Done |
-| **P1** | PDF Manager | ✅ Done (functions + UI; live success-path verification still blocked on Docker + a real API key — see below) |
+| **P1** | PDF Manager | ✅ **Done & fully verified live** — all 11 functions produce valid outputs against a running Stirling container + real Claude API key |
 | **P2** | Image Editor | ⬜ Not started |
 | **P3** | Video Editor | ⬜ Not started |
 | **P3.5** | Cloud-GPU lane | ⬜ Not started |
@@ -43,15 +43,21 @@
 
 > Endpoint details for the 8 Stirling operations above were researched and source-cited against the live `Stirling-Tools/Stirling-PDF` GitHub source — see `refdocs/execution/2026-06-19-pdf-manager-functions.md` for the full table (endpoint paths, field names, response shapes).
 
-**All P1 backend functions are done.** 11 routes total: `merge`, `analyze`, `rotate`, `compress`, `watermark`, `redact`, `split`, `reorder`, `ocr`, `convert-to-word`, `convert-to-image`. Every route was independently re-exercised against a live `bun dev` server with dummy input (Docker/API-key unavailable, see gaps below) and confirmed to reach a clean `job.status: "failed"` with a real error — no crashes, no 500s, across the board.
+**All P1 backend functions are done AND live-verified (2026-06-20).** 11 routes total: `merge`, `analyze`, `rotate`, `compress`, `watermark`, `redact`, `split`, `reorder`, `ocr`, `convert-to-word`, `convert-to-image`. Every one was run end-to-end against a real running Stirling PDF container (image `stirlingtools/stirling-pdf:latest`, v2.13.1) + the real Claude API key, with real multi-page PDFs — all returned `done` with **valid output files** (verified by `file`: 7-page merged PDF, a 2-file split `.zip`, real `.docx` and `.png`), all persisted to the SQLite job ledger; Claude `analyze` logged a real `$0.0009` cost.
 
-**UI: ✅ Done.** `app/pdf/page.tsx` exposes all 11 functions — a config-driven `FileOpSection` component for the 10 file-based operations (one config block each, not 10 copy-pasted sections), plus an `AnalyzeSection` with 4 instruction presets (Summarize/Q&A/Extract-as-JSON/Rewrite) on the existing analyze flow. `bunx tsc --noEmit` clean, `/pdf` confirmed reachable (200) on a live `bun dev` server.
+Three real bugs were caught only by this live testing (commit `760924c`) — unit tests with fake `fetch` couldn't surface them: (1) `docker-compose.yml` used an outdated env var so Stirling demanded auth; (2) the upload Blob needed an explicit `application/pdf` content-type or convert-to-word 400'd; (3) `addWatermark` had to send `alphabet`/`customColor`/`convertPDFToImage` explicitly (Stirling doesn't apply its own documented defaults) and `opacity` is 0.0–1.0 not 0–100.
 
-**P1 is now fully done, pending the two external verifications below.** Next phase: P2 Image Editor.
+**UI: ✅ Done.** `app/pdf/page.tsx` exposes all 11 functions — a config-driven `FileOpSection` component for the 10 file-based operations (one config block each, not 10 copy-pasted sections), plus an `AnalyzeSection` with 4 instruction presets (Summarize/Q&A/Extract-as-JSON/Rewrite) on the existing analyze flow.
 
-**Verification gaps (external dependencies, not code):**
-- ⬜ Docker Desktop not installed — blocks live-testing the actual success path of any Stirling PDF function (all 10 currently only prove the failure path).
-- ⬜ No real `ANTHROPIC_API_KEY` in `.env.local` — blocks live-testing the actual success path of any Claude function.
+**P1 is fully done and proven. Next phase: P2 Image Editor.**
+
+### How to run the PDF Manager locally
+1. `docker compose up -d` (starts Stirling PDF on :8080 — first run pulls a large image, ~5 min)
+2. ensure `.env.local` has a real `ANTHROPIC_API_KEY` (copy from `.env.local.example`)
+3. `bun dev` → open `http://localhost:3000/pdf`
+4. outputs are written to `~/OmniX/workspace/pdf/`
+
+**Verification gaps:** none remaining for P1. (Historical note: Docker + a real API key were previously unavailable, so earlier sessions could only prove the failure path — both are now resolved and the success path is confirmed.)
 
 ---
 
