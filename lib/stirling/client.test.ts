@@ -286,3 +286,102 @@ describe('createStirlingClient().autoRedact', () => {
     ).rejects.toThrow('Stirling auto-redact failed: 400');
   });
 });
+
+describe('createStirlingClient().htmlToPdf', () => {
+  test('POSTs to /api/v1/convert/html/pdf with the zoom field and text/html content-type', async () => {
+    let capturedUrl = '';
+    let capturedZoom = '';
+    let capturedType = '';
+    const fakeFetch = (async (url: string, init: RequestInit) => {
+      capturedUrl = url;
+      const form = init.body as FormData;
+      capturedZoom = form.get('zoom') as string;
+      capturedType = (form.get('fileInput') as File).type;
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const client = createStirlingClient({ baseUrl: 'http://localhost:8080', fetchFn: fakeFetch });
+    const result = await client.htmlToPdf({ name: 'a.html', buffer: Buffer.from('<p>hi</p>') });
+
+    expect(capturedUrl).toBe('http://localhost:8080/api/v1/convert/html/pdf');
+    expect(capturedZoom).toBe('1');
+    expect(capturedType).toContain('text/html');
+    expect(Buffer.from(result)).toEqual(Buffer.from([1, 2, 3]));
+  });
+
+  test('throws a descriptive error on a non-2xx response', async () => {
+    const fakeFetch = (async () => new Response('bad html', { status: 400 })) as unknown as typeof fetch;
+    const client = createStirlingClient({ baseUrl: 'http://localhost:8080', fetchFn: fakeFetch });
+    await expect(
+      client.htmlToPdf({ name: 'a.html', buffer: Buffer.from('<p>hi</p>') })
+    ).rejects.toThrow('Stirling html-to-pdf failed: 400');
+  });
+});
+
+describe('createStirlingClient().markdownToPdf', () => {
+  test('POSTs to /api/v1/convert/markdown/pdf with text/markdown content-type', async () => {
+    let capturedUrl = '';
+    let capturedType = '';
+    const fakeFetch = (async (url: string, init: RequestInit) => {
+      capturedUrl = url;
+      const form = init.body as FormData;
+      capturedType = (form.get('fileInput') as File).type;
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const client = createStirlingClient({ baseUrl: 'http://localhost:8080', fetchFn: fakeFetch });
+    const result = await client.markdownToPdf({ name: 'a.md', buffer: Buffer.from('# hi') });
+
+    expect(capturedUrl).toBe('http://localhost:8080/api/v1/convert/markdown/pdf');
+    expect(capturedType).toContain('text/markdown');
+    expect(Buffer.from(result)).toEqual(Buffer.from([1, 2, 3]));
+  });
+
+  test('throws a descriptive error on a non-2xx response', async () => {
+    const fakeFetch = (async () => new Response('bad markdown', { status: 400 })) as unknown as typeof fetch;
+    const client = createStirlingClient({ baseUrl: 'http://localhost:8080', fetchFn: fakeFetch });
+    await expect(
+      client.markdownToPdf({ name: 'a.md', buffer: Buffer.from('# hi') })
+    ).rejects.toThrow('Stirling markdown-to-pdf failed: 400');
+  });
+});
+
+describe('createStirlingClient().certSign', () => {
+  test('POSTs to /api/v1/security/cert-sign with certType and the p12File named field', async () => {
+    let capturedUrl = '';
+    let capturedCertType = '';
+    let capturedShowSignature = '';
+    let capturedP12: File | null = null;
+    const fakeFetch = (async (url: string, init: RequestInit) => {
+      capturedUrl = url;
+      const form = init.body as FormData;
+      capturedCertType = form.get('certType') as string;
+      capturedShowSignature = form.get('showSignature') as string;
+      capturedP12 = form.get('p12File') as File;
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const client = createStirlingClient({ baseUrl: 'http://localhost:8080', fetchFn: fakeFetch });
+    const result = await client.certSign(
+      { name: 'a.pdf', buffer: Buffer.from('a') },
+      { certType: 'PKCS12', password: 'secret', p12File: { name: 'cert.p12', buffer: Buffer.from('cert') } }
+    );
+
+    expect(capturedUrl).toBe('http://localhost:8080/api/v1/security/cert-sign');
+    expect(capturedCertType).toBe('PKCS12');
+    expect(capturedShowSignature).toBe('false');
+    expect(capturedP12).not.toBeNull();
+    expect(Buffer.from(result)).toEqual(Buffer.from([1, 2, 3]));
+  });
+
+  test('throws a descriptive error on a non-2xx response', async () => {
+    const fakeFetch = (async () => new Response('bad sign', { status: 400 })) as unknown as typeof fetch;
+    const client = createStirlingClient({ baseUrl: 'http://localhost:8080', fetchFn: fakeFetch });
+    await expect(
+      client.certSign(
+        { name: 'a.pdf', buffer: Buffer.from('a') },
+        { certType: 'PKCS12', p12File: { name: 'cert.p12', buffer: Buffer.from('cert') } }
+      )
+    ).rejects.toThrow('Stirling cert-sign failed: 400');
+  });
+});

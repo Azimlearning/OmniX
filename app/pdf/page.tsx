@@ -41,7 +41,20 @@ export default function PdfManagerPage() {
       <FileOpSection title="OCR (add searchable text layer)" endpoint="/api/pdf/ocr" />
       <FileOpSection title="Convert to Word" endpoint="/api/pdf/convert-to-word" outputHint="Output is a .docx file." />
       <FileOpSection title="Convert to Image" endpoint="/api/pdf/convert-to-image" outputHint="Output is a .png file." />
+      <FileOpSection
+        title="Convert from HTML"
+        endpoint="/api/pdf/convert-from-html"
+        accept=".html,.zip"
+        outputHint="Upload an .html file, or a .zip bundling HTML + CSS/images."
+      />
+      <FileOpSection
+        title="Convert from Markdown"
+        endpoint="/api/pdf/convert-from-markdown"
+        accept=".md,.zip"
+        outputHint="Upload a .md file, or a .zip bundling Markdown + images."
+      />
 
+      <SignSection />
       <AnalyzeSection />
     </main>
   );
@@ -59,6 +72,7 @@ function FileOpSection({
   title,
   endpoint,
   fileFieldName = 'file',
+  accept = 'application/pdf',
   multiple = false,
   minFiles = 1,
   fields = [],
@@ -67,6 +81,7 @@ function FileOpSection({
   title: string;
   endpoint: string;
   fileFieldName?: string;
+  accept?: string;
   multiple?: boolean;
   minFiles?: number;
   fields?: FieldConfig[];
@@ -118,7 +133,7 @@ function FileOpSection({
     <section className="space-y-3 border-t pt-6">
       <h2 className="text-lg font-medium">{title}</h2>
       {outputHint && <p className="text-xs text-gray-500">{outputHint}</p>}
-      <input type="file" accept="application/pdf" multiple={multiple} onChange={(e) => setFiles(e.target.files)} />
+      <input type="file" accept={accept} multiple={multiple} onChange={(e) => setFiles(e.target.files)} />
       {fields.map((f) => (
         <div key={f.name}>
           <label htmlFor={`${slug}-${f.name}`} className="block text-sm font-medium">
@@ -140,6 +155,145 @@ function FileOpSection({
         disabled={isLoading}
       >
         {isLoading ? 'Processing…' : title}
+      </button>
+      <p>{status}</p>
+      {outputPath && <p className="text-sm text-gray-500">Saved to: {outputPath}</p>}
+    </section>
+  );
+}
+
+const CERT_TYPES = ['PKCS12', 'PFX', 'JKS', 'PEM', 'SERVER'] as const;
+
+function SignSection() {
+  const [file, setFile] = useState<File | null>(null);
+  const [certType, setCertType] = useState<(typeof CERT_TYPES)[number]>('PKCS12');
+  const [password, setPassword] = useState('');
+  const [p12File, setP12File] = useState<File | null>(null);
+  const [jksFile, setJksFile] = useState<File | null>(null);
+  const [privateKeyFile, setPrivateKeyFile] = useState<File | null>(null);
+  const [certFile, setCertFile] = useState<File | null>(null);
+  const [status, setStatus] = useState('');
+  const [outputPath, setOutputPath] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  async function handleSubmit() {
+    if (!file) {
+      setStatus('Select a PDF file.');
+      return;
+    }
+    if (certType === 'PEM' && (!privateKeyFile || !certFile)) {
+      setStatus('PEM requires a private key file and a cert file.');
+      return;
+    }
+    if ((certType === 'PKCS12' || certType === 'PFX') && !p12File) {
+      setStatus(`${certType} requires a .p12/.pfx file.`);
+      return;
+    }
+    if (certType === 'JKS' && !jksFile) {
+      setStatus('JKS requires a .jks file.');
+      return;
+    }
+    setIsLoading(true);
+    setStatus('Signing…');
+    setOutputPath('');
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('certType', certType);
+      if (password) formData.append('password', password);
+      if (p12File) formData.append('p12File', p12File);
+      if (jksFile) formData.append('jksFile', jksFile);
+      if (privateKeyFile) formData.append('privateKeyFile', privateKeyFile);
+      if (certFile) formData.append('certFile', certFile);
+      const res = await fetch('/api/pdf/sign', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
+        return;
+      }
+      setStatus('Done.');
+      setOutputPath(data.job.output_path);
+    } catch (err) {
+      setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  return (
+    <section className="space-y-3 border-t pt-6">
+      <h2 className="text-lg font-medium">Sign (digital certificate)</h2>
+      <p className="text-xs text-gray-500">
+        Applies a real digital signature, not a visual stamp. Bring your own certificate.
+      </p>
+      <input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      <label htmlFor="sign-cert-type" className="block text-sm font-medium">
+        Certificate type
+      </label>
+      <select
+        id="sign-cert-type"
+        className="w-full border p-2"
+        value={certType}
+        onChange={(e) => setCertType(e.target.value as (typeof CERT_TYPES)[number])}
+      >
+        {CERT_TYPES.map((t) => (
+          <option key={t} value={t}>
+            {t}
+          </option>
+        ))}
+      </select>
+      {(certType === 'PKCS12' || certType === 'PFX') && (
+        <div>
+          <label htmlFor="sign-p12" className="block text-sm font-medium">
+            {certType} file (.p12/.pfx)
+          </label>
+          <input id="sign-p12" type="file" onChange={(e) => setP12File(e.target.files?.[0] ?? null)} />
+        </div>
+      )}
+      {certType === 'JKS' && (
+        <div>
+          <label htmlFor="sign-jks" className="block text-sm font-medium">
+            Keystore file (.jks)
+          </label>
+          <input id="sign-jks" type="file" onChange={(e) => setJksFile(e.target.files?.[0] ?? null)} />
+        </div>
+      )}
+      {certType === 'PEM' && (
+        <>
+          <div>
+            <label htmlFor="sign-key" className="block text-sm font-medium">
+              Private key file
+            </label>
+            <input id="sign-key" type="file" onChange={(e) => setPrivateKeyFile(e.target.files?.[0] ?? null)} />
+          </div>
+          <div>
+            <label htmlFor="sign-cert" className="block text-sm font-medium">
+              Certificate file
+            </label>
+            <input id="sign-cert" type="file" onChange={(e) => setCertFile(e.target.files?.[0] ?? null)} />
+          </div>
+        </>
+      )}
+      {certType !== 'SERVER' && (
+        <div>
+          <label htmlFor="sign-password" className="block text-sm font-medium">
+            Password (if required)
+          </label>
+          <input
+            id="sign-password"
+            type="password"
+            className="w-full border p-2"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+      )}
+      <button
+        className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed"
+        onClick={handleSubmit}
+        disabled={isLoading}
+      >
+        {isLoading ? 'Signing…' : 'Sign'}
       </button>
       <p>{status}</p>
       {outputPath && <p className="text-sm text-gray-500">Saved to: {outputPath}</p>}
