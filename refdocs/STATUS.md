@@ -11,7 +11,7 @@
 | Phase | Module | Status |
 |---|---|---|
 | **P0** | Foundation (Next.js shell, SQLite job model, provider router, Docker Compose) | ✅ Done |
-| **P1** | PDF Manager | 🟡 In progress — **all backend functions done**, UI pass pending |
+| **P1** | PDF Manager | ✅ Done (functions + UI; live success-path verification still blocked on Docker + a real API key — see below) |
 | **P2** | Image Editor | ⬜ Not started |
 | **P3** | Video Editor | ⬜ Not started |
 | **P3.5** | Cloud-GPU lane | ⬜ Not started |
@@ -45,8 +45,9 @@
 
 **All P1 backend functions are done.** 11 routes total: `merge`, `analyze`, `rotate`, `compress`, `watermark`, `redact`, `split`, `reorder`, `ocr`, `convert-to-word`, `convert-to-image`. Every route was independently re-exercised against a live `bun dev` server with dummy input (Docker/API-key unavailable, see gaps below) and confirmed to reach a clean `job.status: "failed"` with a real error — no crashes, no 500s, across the board.
 
-**UI (last, now that functions are done) — next up:**
-- ⬜ Replace the 2-section placeholder page (`app/pdf/page.tsx`) with a real PDF Manager UI exposing all 11 functions above (8 Stirling operations as file-upload forms, Claude operations as instruction presets on the existing analyze flow: Summarize/Q&A/Extract-as-JSON/Rewrite).
+**UI: ✅ Done.** `app/pdf/page.tsx` exposes all 11 functions — a config-driven `FileOpSection` component for the 10 file-based operations (one config block each, not 10 copy-pasted sections), plus an `AnalyzeSection` with 4 instruction presets (Summarize/Q&A/Extract-as-JSON/Rewrite) on the existing analyze flow. `bunx tsc --noEmit` clean, `/pdf` confirmed reachable (200) on a live `bun dev` server.
+
+**P1 is now fully done, pending the two external verifications below.** Next phase: P2 Image Editor.
 
 **Verification gaps (external dependencies, not code):**
 - ⬜ Docker Desktop not installed — blocks live-testing the actual success path of any Stirling PDF function (all 10 currently only prove the failure path).
