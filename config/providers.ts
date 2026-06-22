@@ -2,6 +2,8 @@ import type { ProviderChainEntry } from '@/lib/providers/types';
 import { anthropicAnalyzeDocument } from '@/lib/providers/anthropic';
 import { geminiGenerateImage, type GenerateImageInput } from '@/lib/providers/gemini';
 import { openaiGenerateImage } from '@/lib/providers/openai-image';
+import { openaiTranscribe, type TranscribeInput } from '@/lib/providers/openai-whisper';
+import { falGenerateVideo, type GenerateVideoInput } from '@/lib/providers/fal';
 
 export const analyzeDocumentChain: ProviderChainEntry<{ text: string; instruction: string }, string>[] = [
   { name: 'anthropic-claude-sonnet', kind: 'managed', run: anthropicAnalyzeDocument },
@@ -15,4 +17,17 @@ export const analyzeDocumentChain: ProviderChainEntry<{ text: string; instructio
 export const generateImageChain: ProviderChainEntry<GenerateImageInput, Buffer>[] = [
   { name: 'gemini-2.5-flash-image', kind: 'managed', run: geminiGenerateImage },
   { name: 'openai-gpt-image-1', kind: 'managed', run: openaiGenerateImage },
+];
+
+// P3 Video. Transcription reuses the existing OpenAI key (Whisper). fal wizper is a deferred fallback.
+export const transcribeChain: ProviderChainEntry<TranscribeInput, string>[] = [
+  { name: 'openai-whisper', kind: 'managed', run: openaiTranscribe },
+  // TODO acquire: fal.ai 'wizper' as a fallback transcription path.
+];
+
+// Video generation goes through fal.ai (cheap default). Higgsfield and the Cloud-GPU Wan lane (P3.5)
+// are deferred — add entries here when those keys/lanes exist; runChain needs no changes.
+export const generateVideoChain: ProviderChainEntry<GenerateVideoInput, Buffer>[] = [
+  { name: 'fal-ai', kind: 'managed', run: falGenerateVideo },
+  // TODO acquire: Higgsfield (premium), then Cloud-GPU Wan (P3.5).
 ];

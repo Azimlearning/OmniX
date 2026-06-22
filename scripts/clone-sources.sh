@@ -6,7 +6,7 @@ set -euo pipefail
 
 # ── 🔧 FORK/EMBED — code becomes part of OmniX ──────────────────────────────
 mkdir -p vendor
-git clone --depth 1 https://github.com/OpenCut-app/OpenCut.git              vendor/opencut       # video timeline UI (use 'classic' branch — see PRD OQ-6/D-20)
+git clone --depth 1 https://github.com/opencut-app/opencut-classic.git      vendor/opencut       # video timeline UI — CLASSIC/stable repo (the rewrite lives at opencut-app/opencut). PRD OQ-6/D-20. The editor we embed is apps/web.
 git clone --depth 1 https://github.com/codedbytahir/motionforge.git         vendor/motionforge   # programmatic video gen (free Remotion alt)
 git clone --depth 1 https://github.com/jeeliz/jeelizFaceFilter.git          vendor/jeeliz        # browser AR face filters
 
