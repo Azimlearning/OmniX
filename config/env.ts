@@ -24,4 +24,8 @@ export const env = {
   runpodApiKey: () => process.env.RUNPOD_API_KEY,
   runpodImageEndpointId: () => process.env.RUNPOD_IMAGE_ENDPOINT_ID,
   runpodRatePerSecond: () => Number(process.env.RUNPOD_RATE_PER_SECOND ?? '0.0004'),
+
+  // Hugging Face Inference (managed image fallback). Token gates the path; model is overridable.
+  hfToken: () => process.env.HF_TOKEN,
+  hfImageModel: () => process.env.HF_IMAGE_MODEL ?? 'black-forest-labs/FLUX.1-schnell',
 };

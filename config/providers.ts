@@ -5,6 +5,7 @@ import { openaiGenerateImage } from '@/lib/providers/openai-image';
 import { openaiTranscribe, type TranscribeInput } from '@/lib/providers/openai-whisper';
 import { falGenerateVideo, type GenerateVideoInput } from '@/lib/providers/fal';
 import { runpodGenerateImage } from '@/lib/providers/runpod';
+import { hfGenerateImage } from '@/lib/providers/huggingface';
 
 export const analyzeDocumentChain: ProviderChainEntry<{ text: string; instruction: string }, string>[] = [
   { name: 'anthropic-claude-sonnet', kind: 'managed', run: anthropicAnalyzeDocument },
@@ -21,6 +22,10 @@ export const analyzeDocumentChain: ProviderChainEntry<{ text: string; instructio
 export const generateImageChain: ProviderChainEntry<GenerateImageInput, Buffer>[] = [
   { name: 'gemini-2.5-flash-image', kind: 'managed', run: geminiGenerateImage },
   { name: 'openai-gpt-image-1', kind: 'managed', run: openaiGenerateImage },
+  // Hugging Face Inference (text-to-image) — a cheap managed fallback that also reaches open-weight
+  // models (FLUX/SDXL). Inert without HF_TOKEN. Throws on edit requests (source image) so those fall
+  // through to the edit-capable providers above. Sits before the per-second GPU lane.
+  { name: 'huggingface', kind: 'managed', run: hfGenerateImage },
   { name: 'runpod-comfyui-flux', kind: 'gpu', run: runpodGenerateImage },
 ];
 
