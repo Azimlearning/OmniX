@@ -13,6 +13,9 @@ node_modules/
 .next/
 out/
 dist/
+
+# Playwright MCP browser-automation byproducts (snapshot/console dumps from verification runs)
+.playwright-mcp/
 omnix.db
 workspace/
 *.log

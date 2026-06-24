@@ -17,6 +17,7 @@ import { MigrationDialog } from "@opencut/project/components/migration-dialog";
 import { usePanelStore } from "@opencut/editor/panel-store";
 import { usePasteMedia } from "@opencut/media/use-paste-media";
 import { MobileGate } from "@opencut/components/editor/mobile-gate";
+import { TooltipProvider } from "@opencut/components/ui/tooltip";
 import { useMemo, useState } from "react";
 import { useEditor } from "@opencut/editor/use-editor";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
@@ -39,19 +40,27 @@ export default function Editor() {
 	const projectId = params.project_id as string;
 
 	return (
-		<MobileGate>
-			<EditorProvider projectId={projectId}>
-				<div className="bg-background flex h-screen w-screen flex-col overflow-hidden">
-					<DegradedRendererBanner />
-					<EditorHeader />
-					<div className="min-h-0 min-w-0 flex-1">
-						<EditorLayout />
+		// OpenCut's upstream root layout (apps/web/src/app/layout.tsx) wrapped the whole app in a
+		// TooltipProvider. OmniX mounts the editor as a route under its own root layout, so that
+		// provider wasn't carried over by the port — and the assets-panel tab bar (and other panels)
+		// render bare Radix Tooltips that throw "`Tooltip` must be used within `TooltipProvider`",
+		// crashing the editor on mount. Scope the provider to the editor route here (nested providers
+		// in child panels are fine — Radix allows nesting).
+		<TooltipProvider>
+			<MobileGate>
+				<EditorProvider projectId={projectId}>
+					<div className="bg-background flex h-screen w-screen flex-col overflow-hidden">
+						<DegradedRendererBanner />
+						<EditorHeader />
+						<div className="min-h-0 min-w-0 flex-1">
+							<EditorLayout />
+						</div>
+						<Onboarding />
+						<MigrationDialog />
 					</div>
-					<Onboarding />
-					<MigrationDialog />
-				</div>
-			</EditorProvider>
-		</MobileGate>
+				</EditorProvider>
+			</MobileGate>
+		</TooltipProvider>
 	);
 }
 
