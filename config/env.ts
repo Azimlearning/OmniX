@@ -16,4 +16,12 @@ export const env = {
   // Where this Next.js instance is reachable from itself — Playwright (lib/motionforge/renderer.ts)
   // navigates here to screenshot the render-target route. Same process, so localhost is correct.
   baseUrl: () => process.env.OMNIX_BASE_URL ?? 'http://localhost:3000',
+
+  // P3.5 Cloud-GPU lane (RunPod Serverless, ADR-017). All optional — the GPU chain entry is inert
+  // until a key + endpoint id are set (acquire later, same posture as FAL_KEY). The endpoint id is
+  // per-function (image here; video/face get their own later). The per-second rate is the GPU tier's
+  // RunPod price used only for a ledger cost estimate; default ~ a mid-tier 24GB card.
+  runpodApiKey: () => process.env.RUNPOD_API_KEY,
+  runpodImageEndpointId: () => process.env.RUNPOD_IMAGE_ENDPOINT_ID,
+  runpodRatePerSecond: () => Number(process.env.RUNPOD_RATE_PER_SECOND ?? '0.0004'),
 };

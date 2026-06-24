@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { runChain, AllProvidersFailedError } from './router';
+import { runChain, AllProvidersFailedError, filterChainByForce } from './router';
 import type { ProviderChainEntry } from './types';
 
 describe('runChain', () => {
@@ -37,5 +37,36 @@ describe('runChain', () => {
         { name: 'b', error: 'boom-b' },
       ]);
     }
+  });
+});
+
+describe('filterChainByForce', () => {
+  const chain: ProviderChainEntry<string, string>[] = [
+    { name: 'managed-1', kind: 'managed', run: async (i) => ({ data: i, provider: 'managed-1', costEstimate: 0 }) },
+    { name: 'managed-2', kind: 'managed', run: async (i) => ({ data: i, provider: 'managed-2', costEstimate: 0 }) },
+    { name: 'runpod', kind: 'gpu', run: async (i) => ({ data: i, provider: 'runpod', costEstimate: 0 }) },
+    { name: 'local-comfy', kind: 'local', run: async (i) => ({ data: i, provider: 'local-comfy', costEstimate: 0 }) },
+  ];
+
+  test('returns the chain unchanged (same order) when force is undefined', () => {
+    const result = filterChainByForce(chain, undefined);
+    expect(result).toBe(chain); // identity — default path is byte-for-byte unchanged
+  });
+
+  test("force:'gpu' keeps only gpu entries", () => {
+    expect(filterChainByForce(chain, 'gpu').map((e) => e.name)).toEqual(['runpod']);
+  });
+
+  test("force:'local' keeps only local entries", () => {
+    expect(filterChainByForce(chain, 'local').map((e) => e.name)).toEqual(['local-comfy']);
+  });
+
+  test("force:'gpu' on a managed-only chain returns [], which runChain rejects cleanly", async () => {
+    const managedOnly: ProviderChainEntry<string, string>[] = [
+      { name: 'managed-1', kind: 'managed', run: async (i) => ({ data: i, provider: 'managed-1', costEstimate: 0 }) },
+    ];
+    const filtered = filterChainByForce(managedOnly, 'gpu');
+    expect(filtered).toEqual([]);
+    await expect(runChain(filtered, 'hi')).rejects.toBeInstanceOf(AllProvidersFailedError);
   });
 });

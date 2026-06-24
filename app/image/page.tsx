@@ -102,6 +102,7 @@ function GenerateSection() {
   const [imageBase64, setImageBase64] = useState('');
   const [outputPath, setOutputPath] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [unrestricted, setUnrestricted] = useState(false);
 
   async function handleSubmit() {
     if (!prompt.trim()) {
@@ -116,7 +117,9 @@ function GenerateSection() {
       const res = await fetch('/api/image/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt }),
+        // force:'gpu' routes to the rented Cloud-GPU lane (open-weight models) instead of the
+        // managed APIs — fewer false refusals, billed per-second (P3.5/ADR-017).
+        body: JSON.stringify(unrestricted ? { prompt, force: 'gpu' } : { prompt }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -147,6 +150,21 @@ function GenerateSection() {
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
       />
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={unrestricted}
+          onChange={(e) => setUnrestricted(e.target.checked)}
+        />
+        <span>
+          Use unrestricted (Cloud-GPU)
+          <span className="block text-xs text-gray-500">
+            Routes to open-weight models on a rented GPU — fewer false refusals, billed per-second.
+            Requires <code>RUNPOD_API_KEY</code> + <code>RUNPOD_IMAGE_ENDPOINT_ID</code>.
+          </span>
+        </span>
+      </label>
       <button
         className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed"
         onClick={handleSubmit}

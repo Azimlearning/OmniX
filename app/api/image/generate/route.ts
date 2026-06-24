@@ -4,13 +4,13 @@ import { mkdir, writeFile } from 'fs/promises';
 import { homedir } from 'os';
 import { db } from '@/lib/db/client';
 import { createJob, updateJobStatus } from '@/lib/db/jobs';
-import { runChain } from '@/lib/providers/router';
+import { runChain, filterChainByForce } from '@/lib/providers/router';
 import { generateImageChain } from '@/config/providers';
 
 const WORKSPACE = process.env.OMNIX_WORKSPACE_DIR ?? join(homedir(), 'OmniX', 'workspace');
 
 export async function POST(req: NextRequest) {
-  let body: { prompt?: string };
+  let body: { prompt?: string; force?: string };
   try {
     body = await req.json();
   } catch {
@@ -21,11 +21,17 @@ export async function POST(req: NextRequest) {
   if (!prompt) {
     return NextResponse.json({ error: 'prompt is required' }, { status: 400 });
   }
+  // "Use unrestricted" toggle (P3.5/ADR-017): force:'gpu' routes to the rented Cloud-GPU lane,
+  // skipping the managed APIs. Omitted → default managed-first chain, byte-for-byte unchanged.
+  if (body.force !== undefined && body.force !== 'gpu' && body.force !== 'local') {
+    return NextResponse.json({ error: "force must be 'gpu' or 'local' when provided" }, { status: 400 });
+  }
+  const force = body.force as 'gpu' | 'local' | undefined;
 
   const job = createJob(db, { module: 'image', type: 'generate' });
   try {
     updateJobStatus(db, job.id, 'running');
-    const result = await runChain(generateImageChain, { prompt });
+    const result = await runChain(filterChainByForce(generateImageChain, force), { prompt });
 
     const outDir = join(WORKSPACE, 'image');
     await mkdir(outDir, { recursive: true });

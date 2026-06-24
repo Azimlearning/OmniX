@@ -4,6 +4,7 @@ import { geminiGenerateImage, type GenerateImageInput } from '@/lib/providers/ge
 import { openaiGenerateImage } from '@/lib/providers/openai-image';
 import { openaiTranscribe, type TranscribeInput } from '@/lib/providers/openai-whisper';
 import { falGenerateVideo, type GenerateVideoInput } from '@/lib/providers/fal';
+import { runpodGenerateImage } from '@/lib/providers/runpod';
 
 export const analyzeDocumentChain: ProviderChainEntry<{ text: string; instruction: string }, string>[] = [
   { name: 'anthropic-claude-sonnet', kind: 'managed', run: anthropicAnalyzeDocument },
@@ -11,12 +12,16 @@ export const analyzeDocumentChain: ProviderChainEntry<{ text: string; instructio
   // Add entries here when those API keys are acquired; runChain (Task 7) needs no changes.
 ];
 
-// Order per PRD D-04: Nano Banana (cheap, strong at edits) primary, gpt-image fallback.
-// fal.ai/OpenRouter/Cloud-GPU entries (PRD §4.3 full chain) are deferred to P3.5 — not needed
-// until the managed-API pair is proven end-to-end.
+// Order per PRD D-04: Nano Banana (cheap, strong at edits) primary, gpt-image fallback. The RunPod
+// Cloud-GPU lane (P3.5, ADR-017) is appended LAST as the unrestricted last-resort — it only runs when
+// the managed pair fails, or when the route forces the GPU lane via force:'gpu' (filterChainByForce).
+// The entry is inert without RUNPOD_API_KEY + RUNPOD_IMAGE_ENDPOINT_ID: runpodGenerateImage throws a
+// clear "not configured" error, so the default managed path is unaffected and a forced-GPU call fails
+// usefully rather than cryptically.
 export const generateImageChain: ProviderChainEntry<GenerateImageInput, Buffer>[] = [
   { name: 'gemini-2.5-flash-image', kind: 'managed', run: geminiGenerateImage },
   { name: 'openai-gpt-image-1', kind: 'managed', run: openaiGenerateImage },
+  { name: 'runpod-comfyui-flux', kind: 'gpu', run: runpodGenerateImage },
 ];
 
 // P3 Video. Transcription reuses the existing OpenAI key (Whisper). fal wizper is a deferred fallback.
