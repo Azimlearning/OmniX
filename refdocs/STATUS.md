@@ -15,7 +15,7 @@
 | **P2** | Image Editor | ✅ **Done** — AI generate/edit live-verified; manual canvas (Konva: layers, crop, resize/rotate, filters, eraser mask, text) built & live-verified through the browser. Multi-image blend remains a deferred fast-follow. |
 | **P3** | Video Editor | ✅ **Done — backend + all P3-UI stages (A OpenCut embed, B export bridge, C MotionForge render) built AND interactively browser-verified (2026-06-22).** 5 FFmpeg ops + transcribe live-verified (ffprobe'd); Stages A/B/C driven through a real browser (Playwright MCP) end-to-end — Stage A browser test found+fixed a runtime `TooltipProvider` crash + 2 missing-asset 404s. Only `generate` remains unverified (blocked on fal account balance, not code). |
 | **P3.5** | Cloud-GPU lane | 🔶 **MVP built (2026-06-24), live GPU run gated on a RunPod account** — RunPod Serverless provider (`lib/providers/runpod.ts`, `kind:'gpu'`) appended last in `generateImageChain`; pure `filterChainByForce` router helper drives the "use unrestricted" toggle; `/api/image/generate` honours `force:'gpu'`; P2 image UI has the toggle. `tsc`/build clean, 76 own-code tests pass. **Verified live** (except the GPU call itself): default path still routes to managed (`openai-gpt-image-1`, real PNG); `force:'gpu'` without config → clean failed job naming the lane; invalid `force` → 400. Live GPU image needs `RUNPOD_API_KEY` + a Serverless Flux/SDXL endpoint id (same gate as fal). Video(Wan)/face(P4) GPU entries deferred. |
-| **P4** | Face / AR | ⬜ Not started |
+| **P4** | Face / AR | 🔶 **Stage A (browser AR) built + browser-verified (2026-06-24)** — webcam → MediaPipe FaceLandmarker → face-mesh/landmark-dot overlay at `/face`, 100% client-side, zero console errors beyond MediaPipe's own benign init logging. Stage B (`swapFace` + the consent/watermark safety boundary) and Stage C (video swap + Cloud-GPU FaceFusion) not started. |
 | **P5** | Polish | ⬜ Not started |
 
 ---
@@ -73,7 +73,7 @@ Three real bugs were caught only by this live testing (commit `760924c`) — uni
 
 | Function | Source | Status |
 |---|---|---|
-| Generate (text-to-image) | Gemini 2.5 Flash Image ("Nano Banana") → OpenAI gpt-image-1 fallback | ✅ Done & live-verified — `/api/image/generate` |
+| Generate (text-to-image) | Gemini 2.5 Flash Image ("Nano Banana") → OpenAI gpt-image-1 → **Hugging Face Inference (FLUX.1-schnell)** fallback → RunPod GPU (forced/last-resort, P3.5) | ✅ Done & live-verified — `/api/image/generate`. **HF fallback live-verified 2026-06-24** (real 1024×1024 PNG via the `nscale`-routed provider, $0.003 est.) — available as an automatic fallback if Gemini/OpenAI both fail, not forced. |
 | Edit (inpaint / bg-removal / object swap/remove / style transfer / prompt edit) | Same chain, image+prompt | ✅ Done & live-verified — `/api/image/edit` (one route covers all of these — same prompt-driven pattern as PDF's analyze presets) |
 | Multi-image blend | Same chain, multiple source images | ⬜ Deferred fast-follow — current provider functions take a single `sourceImage`; needs generalizing to an array before this is wired up |
 | Manual canvas (layers, crop, resize, filters, masks, text) | Browser (Konva), no backend | ✅ Done & live-verified — `components/image/ManualCanvas.tsx` + `/api/image/save-canvas` (local save, no provider) |
@@ -125,6 +125,28 @@ Plan: `refdocs/plans/2026-06-21-video-editor.md` · Execution: `refdocs/executio
 1. Install ffmpeg (`winget install Gyan.FFmpeg`), confirm `ffmpeg -version`.
 2. `.env.local`: ensure `OPENAI_API_KEY` (captions) and, for AI generation, `FAL_KEY`.
 3. `bun dev` → open `http://localhost:3000/video`. Outputs land in `~/OmniX/workspace/video/`.
+
+---
+
+## P4 — Face / AR (current phase — Stage A done, Stage B built-not-live, Stage C not started)
+
+Plan: `refdocs/plans/2026-06-24-p4-face-ar.md`. Execution (Stage A): `refdocs/execution/2026-06-24-p4-stage-a-browser-ar.md`.
+
+**Functions (per PRD §5.4):**
+
+| Function | Source | Status |
+|---|---|---|
+| Real-time AR filters (webcam, face mesh / landmarks) | MediaPipe `@mediapipe/tasks-vision` (FaceLandmarker), browser-only | ✅ **Stage A done & browser-verified** — `app/face/page.tsx` + `components/face/ARStage.tsx`. |
+| Photo/video face swap | fal.ai face-swap → Cloud-GPU FaceFusion (P3.5 lane) | ⬜ **Stage B not started** — planned to carry the consent-reminder + watermark/C2PA safety boundary (ADR-007/D-10/D-15/D-16) as part of the flow, not optional. |
+| Real-time face swap | Cloud-GPU FaceFusion (RunPod) | ⬜ **Stage C, deferred** (Phase 4+ per PRD; accepts latency). |
+
+**P4 Stage A (2026-06-24):** Built a real-time, 100%-client-side AR experience: `components/face/ARStage.tsx` (`'use client'`, dynamically imported into `app/face/page.tsx` with `ssr:false` — same guard as P2's Konva canvas, since `getUserMedia`/WASM/canvas touch `navigator`/`window` at import) does `getUserMedia` → MediaPipe `FaceLandmarker` (`runningMode:'VIDEO'`) in a `requestAnimationFrame` loop → draws either a face-mesh overlay (tesselation + oval + eyes + lips, using `FaceLandmarker`'s static landmark-connection sets) or raw landmark dots onto a `<canvas>` positioned over the `<video>`. A `LandmarkConnection` type is declared locally since MediaPipe's own `Connection` type isn't exported from the package (caught by `tsc`). Teardown (`stop()`) cancels the RAF loop, stops all `MediaStream` tracks, and calls `FaceLandmarker.close()` — verified clean on unmount and on manual Stop, and confirmed safe to start→stop→start again (re-creates the landmarker without throwing). A visible note states the obvious-but-worth-saying truth: video never leaves the machine. **Browser-verified (Playwright MCP):** granted a fake camera device via `context.grantPermissions(['camera'])`, clicked Start → "Running." + the live face count, switched the filter dropdown with no new errors, clicked Stop → clean "Camera off." state, restarted successfully. The 1-2 console "errors" present throughout are MediaPipe/TFLite's own internal init logging (`Created TensorFlow Lite XNNPACK delegate for CPU`, GL-context/feedback-manager warnings) piped through Emscripten at `console.error`/`console.warn` level — not bugs, not visible to a real user as page errors, confirmed by reading the actual message text. `bunx tsc --noEmit` + `bun run build` clean (`/face` registers as a static route). `bun test` unaffected (no new test surface — Stage A has no server-side logic to unit-test; the safety-boundary and provider tests arrive with Stage B). **Known limitation:** the headless test browser exposes a synthetic/no-signal camera, so "faces detected: 0" is the expected, correct result for this verification — it proves the camera→WASM→render pipeline runs end-to-end, not that landmark detection finds a face in this specific test environment (a real webcam with a real face would show non-zero counts, by the same code path).
+
+**Design notes:** Stage A intentionally has zero server-side surface (no route, no job, no provider) — it's the literal "browser tier" from PRD §4.1, included here precisely because it needs none of OmniX's backend machinery. Stage B will be the first place the P4 safety boundary (ADR-007) becomes real code, not just a doc constraint.
+
+### How to run Face / AR locally
+1. `bun dev` → open `http://localhost:3000/face`, click "Start camera", allow camera access in the browser prompt.
+2. No API keys, no Docker, no GPU needed for Stage A — it's 100% local/client-side.
 
 ## How to update this file
 
