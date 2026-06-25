@@ -2,9 +2,10 @@ import type { ProviderResult } from './types';
 import type { GenerateImageInput } from './gemini';
 import { env } from '@/config/env';
 
-// RunPod Serverless GPU lane (P3.5, ADR-017). This is the rented-GPU "unrestricted" provider: it
-// runs an open-weight image model (Flux/SDXL on a community ComfyUI worker) on a serverless endpoint
-// that cold-starts a worker per job and scales back to zero — exactly ADR-010. It's the LAST entry in
+// RunPod Serverless GPU lane (P3.5, ADR-017/ADR-020). This is the rented-GPU "unrestricted" provider:
+// it runs FLUX.1-schnell via the official `runpod/worker-comfyui` Docker image (deploy tag
+// `5.8.6-flux1-schnell`, which ships with the model baked in) on a Serverless endpoint that cold-starts
+// a worker per job and scales back to zero — exactly ADR-010. It's the LAST entry in
 // generateImageChain (managed APIs are the cheap default); it only really gets exercised when the
 // user flips the "use unrestricted" toggle (force:'gpu', see router.ts filterChainByForce) or the
 // managed APIs refuse.
@@ -12,6 +13,10 @@ import { env } from '@/config/env';
 // Mirrors fal.ts: a DI factory + fake-client unit tests (no key, no network), real singleton at the
 // bottom wired to RunPod's REST API. Async submit + poll (not /runsync) because cold starts can
 // exceed runsync's window and OmniX's job model is poll-based anyway (ADR-013).
+//
+// The request/response schema below is CONFIRMED against the official worker's README + its own
+// test fixtures (github.com/runpod-workers/worker-comfyui), not assumed — see ADR-020. This resolves
+// ADR-017's original "worker output shape is worker-specific, may need a tweak" flag.
 
 const PROVIDER_NAME = 'runpod-comfyui-flux';
 
@@ -36,29 +41,47 @@ export interface RunpodOptions {
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-// RunPod ComfyUI workers return output in a few shapes depending on the worker image (base64 vs an
-// uploaded URL). Normalise to raw image bytes. ASSUMED (ADR-017): the exact shape is worker-specific
-// and may need a one-line tweak once a concrete endpoint is pinned — kept isolated here so that's easy.
+// The official worker-comfyui's FLUX.1-schnell text-to-image API-format graph, verbatim from its own
+// test fixture (test_resources/workflows/workflow_flux1_schnell.json) with the prompt injected into
+// node "6" (CLIPTextEncode) and a fresh random seed in node "25" (RandomNoise) per call.
+function buildFluxSchnellWorkflow(prompt: string): Record<string, unknown> {
+  return {
+    '5': { inputs: { width: 1024, height: 1024, batch_size: 1 }, class_type: 'EmptyLatentImage' },
+    '6': { inputs: { text: prompt, clip: ['11', 0] }, class_type: 'CLIPTextEncode' },
+    '8': { inputs: { samples: ['13', 0], vae: ['10', 0] }, class_type: 'VAEDecode' },
+    '9': { inputs: { filename_prefix: 'OmniX', images: ['8', 0] }, class_type: 'SaveImage' },
+    '10': { inputs: { vae_name: 'ae.safetensors' }, class_type: 'VAELoader' },
+    '11': {
+      inputs: { clip_name1: 't5xxl_fp8_e4m3fn.safetensors', clip_name2: 'clip_l.safetensors', type: 'flux' },
+      class_type: 'DualCLIPLoader',
+    },
+    '12': { inputs: { unet_name: 'flux1-schnell.safetensors', weight_dtype: 'fp8_e4m3fn' }, class_type: 'UNETLoader' },
+    '13': {
+      inputs: { noise: ['25', 0], guider: ['22', 0], sampler: ['16', 0], sigmas: ['17', 0], latent_image: ['5', 0] },
+      class_type: 'SamplerCustomAdvanced',
+    },
+    '16': { inputs: { sampler_name: 'euler' }, class_type: 'KSamplerSelect' },
+    '17': { inputs: { scheduler: 'sgm_uniform', steps: 4, denoise: 1, model: ['12', 0] }, class_type: 'BasicScheduler' },
+    '22': { inputs: { model: ['12', 0], conditioning: ['6', 0] }, class_type: 'BasicGuider' },
+    '25': { inputs: { noise_seed: Math.floor(Math.random() * 2 ** 32) }, class_type: 'RandomNoise' },
+  };
+}
+
+// worker-comfyui's confirmed output shape: { images: [{ filename, type: 'base64'|'s3_url', data }] }.
+// `data` is base64 image bytes when type is 'base64' (the default, no-S3-configured case), or a
+// downloadable URL when type is 's3_url' (S3 upload configured on the endpoint).
 async function outputToBuffer(output: unknown, fetchFn: typeof fetch): Promise<Buffer> {
-  const fromBase64 = (s: string) => Buffer.from(s, 'base64');
-
-  if (typeof output === 'string') return fromBase64(output);
-
-  const o = output as Record<string, any> | undefined;
-  const first = o?.images?.[0] ?? o?.image ?? o;
-
-  const url: string | undefined = first?.url ?? o?.image_url ?? o?.url;
-  if (url) {
-    const res = await fetchFn(url);
+  const o = output as { images?: { type?: string; data?: string }[] } | undefined;
+  const first = o?.images?.[0];
+  if (!first?.data) {
+    throw new Error('RunPod worker-comfyui output contained no image (expected output.images[0].data)');
+  }
+  if (first.type === 's3_url') {
+    const res = await fetchFn(first.data);
     if (!res.ok) throw new Error(`Failed to download RunPod image: ${res.status}`);
     return Buffer.from(await res.arrayBuffer());
   }
-
-  const b64: string | undefined =
-    typeof first === 'string' ? first : first?.data ?? o?.data ?? o?.image_base64;
-  if (b64) return fromBase64(b64);
-
-  throw new Error('RunPod output contained no recognizable image (no base64 or url)');
+  return Buffer.from(first.data, 'base64');
 }
 
 export function createRunpodGenerateImage(
@@ -72,12 +95,14 @@ export function createRunpodGenerateImage(
   const sleep = opts?.sleep ?? defaultSleep;
 
   return async function generateImage(input: GenerateImageInput): Promise<ProviderResult<Buffer>> {
-    // Worker input. A ComfyUI/Flux worker takes a text prompt; pass the source image (base64) through
-    // for edit-style requests when present. Field names are worker-specific (see ASSUMED above).
-    const workerInput: Record<string, unknown> = { prompt: input.prompt };
-    if (input.sourceImage) workerInput.image = input.sourceImage.data;
-
-    const { id } = await client.run(workerInput);
+    // This FLUX.1-schnell text-to-image graph has no image input node — it can't do edits. Throw
+    // rather than silently ignore sourceImage (which would produce a surprising plain "generate"
+    // instead of the requested edit); runChain falls through, or the request is simply not edit-capable
+    // on this lane (the managed Gemini/OpenAI entries earlier in the chain handle edits).
+    if (input.sourceImage) {
+      throw new Error('RunPod FLUX.1-schnell lane is text-to-image only (no edit/source-image support)');
+    }
+    const { id } = await client.run({ workflow: buildFluxSchnellWorkflow(input.prompt) });
 
     for (let i = 0; i < maxPolls; i++) {
       const s = await client.status(id);
