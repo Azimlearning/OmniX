@@ -6,6 +6,7 @@ import { openaiTranscribe, type TranscribeInput } from '@/lib/providers/openai-w
 import { falGenerateVideo, type GenerateVideoInput } from '@/lib/providers/fal';
 import { runpodGenerateImage } from '@/lib/providers/runpod';
 import { hfGenerateImage } from '@/lib/providers/huggingface';
+import { falSwapFace, type SwapFaceInput } from '@/lib/providers/fal-faceswap';
 
 export const analyzeDocumentChain: ProviderChainEntry<{ text: string; instruction: string }, string>[] = [
   { name: 'anthropic-claude-sonnet', kind: 'managed', run: anthropicAnalyzeDocument },
@@ -40,4 +41,14 @@ export const transcribeChain: ProviderChainEntry<TranscribeInput, string>[] = [
 export const generateVideoChain: ProviderChainEntry<GenerateVideoInput, Buffer>[] = [
   { name: 'fal-ai', kind: 'managed', run: falGenerateVideo },
   // TODO acquire: Higgsfield (premium), then Cloud-GPU Wan (P3.5).
+];
+
+// P4 Stage B (ADR-019). fal-ai/face-swap's exact schema is ASSUMED/unverified (see fal-faceswap.ts) —
+// the PRD's originally-cited fallback (easel-ai/advanced-face-swap) is now confirmed deprecated. The
+// route (app/api/face/swap) enforces the consent + watermark safety boundary BEFORE this chain ever
+// runs (ADR-007/D-10/D-15/D-16) — that gate lives in the route, not here, since it's a refusal
+// decision, not a provider concern. Cloud-GPU FaceFusion (the P3.5 `gpu` lane) is Stage C, deferred.
+export const swapFaceChain: ProviderChainEntry<SwapFaceInput, Buffer>[] = [
+  { name: 'fal-faceswap', kind: 'managed', run: falSwapFace },
+  // TODO (P4 Stage C): Cloud-GPU FaceFusion (RunPod) as the unrestricted/longer-job fallback.
 ];
