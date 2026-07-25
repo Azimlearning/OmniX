@@ -2,7 +2,7 @@ import { describe, test, expect } from 'bun:test';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Database } from 'bun:sqlite';
-import { createJob, getJob, updateJobStatus } from './jobs';
+import { createJob, getJob, getJobSummary, listJobs, updateJobStatus } from './jobs';
 
 function freshDb(): Database {
   const db = new Database(':memory:');
@@ -50,5 +50,22 @@ describe('updateJobStatus', () => {
     expect(failed.status).toBe('failed');
     expect(failed.error).toBe('boom');
     expect(failed.output_path).toBeNull();
+  });
+});
+
+describe('dashboard reads', () => {
+  test('lists newest jobs and aggregates estimates by module and provider', () => {
+    const db = freshDb();
+    const first = createJob(db, { module: 'image', type: 'generate' });
+    updateJobStatus(db, first.id, 'done', { provider: 'gemini', cost_estimate: 0.02 });
+    const second = createJob(db, { module: 'video', type: 'trim' });
+    updateJobStatus(db, second.id, 'done', { provider: 'ffmpeg' });
+
+    expect(listJobs(db)).toHaveLength(2);
+    const summary = getJobSummary(db);
+    expect(summary.totalJobs).toBe(2);
+    expect(summary.totalCost).toBe(0.02);
+    expect(summary.byModule).toEqual(expect.arrayContaining([expect.objectContaining({ module: 'image', cost: 0.02 })]));
+    expect(summary.byProvider).toEqual(expect.arrayContaining([expect.objectContaining({ provider: 'gemini', jobs: 1 })]));
   });
 });

@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { createFfmpegClient, escapeSubtitlesPath, type FfmpegJob } from './client';
+import { createFfmpegClient, escapeDrawtext, escapeSubtitlesPath, type FfmpegJob } from './client';
 
 // Capture the FfmpegJob each method produces, without touching the real binary.
 function withCapture() {
@@ -75,9 +75,26 @@ describe('createFfmpegClient().framesToVideo', () => {
   });
 });
 
+describe('createFfmpegClient().watermarkVideo', () => {
+  test('burns a visible marker and preserves the source audio stream', async () => {
+    const { client, get } = withCapture();
+    await client.watermarkVideo('/in.mp4', '/out.mp4');
+    expect(get().outputOptions).toEqual([
+      '-vf', "drawtext=text='AI-GENERATED':x=w-text_w-24:y=h-text_h-24:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=8",
+      '-c:v', 'libx264', '-preset', 'fast', '-crf', '23', '-c:a', 'copy',
+    ]);
+  });
+});
+
 describe('escapeSubtitlesPath', () => {
   test('escapes the Windows drive colon and normalises backslashes', () => {
     expect(escapeSubtitlesPath('C:\\a\\b.srt')).toBe('C\\:/a/b.srt');
+  });
+});
+
+describe('escapeDrawtext', () => {
+  test('escapes FFmpeg drawtext separators and quotes', () => {
+    expect(escapeDrawtext("AI: it's here")).toBe("AI\\: it\\'s here");
   });
 });
 

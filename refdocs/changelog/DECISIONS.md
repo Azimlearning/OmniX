@@ -8,6 +8,52 @@
 
 ## Product & Scope
 
+### ADR-025 — PDF feature-parity gaps closed as thin Stirling wrappers; Compare PDF and Forms deferred as real UI work
+**Decision:** A direct feature audit against iLovePDF's toolset (triggered by `Design/OmniX Mockup.html`)
+surfaced 11 real PDF capability gaps never deliberately scoped or deferred (unlike batch pipelines).
+`refdocs/plans/2026-07-22-pdf-feature-parity.md` + its execution doc scope these as four phases: A —
+password/hygiene (protect, unlock, repair, crop, page numbers, PDF/A), B — LibreOffice-backed format
+round-trip (JPG→PDF, PDF→PowerPoint/Excel, Office→PDF), C — a new Claude instruction preset (Translate)
+plus one trivial new Stirling wrapper (PDF→Markdown), D — Forms fill and Compare PDF, held back as
+their own design passes rather than bundled into the mechanical A-C wiring work.
+**Why:** `lib/stirling/client.ts`'s `postMultipart` pattern already covers this shape of work — every
+gap except Compare PDF maps to an existing Stirling PDF REST endpoint, so this is additive wrapper
+work identical to the 14 functions P1 already built, not a new integration. Endpoints were confirmed
+against the live `Stirling-Tools/Stirling-PDF` GitHub source (`main`, 2026-07-22) rather than guessed,
+continuing the ADR-019/020 practice — P1's watermark/cert-sign live-verification pass already proved
+Stirling ships required fields with no working default, so guessing here would repeat that bug class.
+**Rejected:** bundling Compare PDF (client-side-only in Stirling's own newer frontend — no REST
+endpoint to wrap) and Forms fill into the mechanical phase-A/B/C wiring pass — both need their own UI
+design (a field-name/value editor; a pdf.js-based diff view) closer in shape to P2's Konva canvas work
+than to a single-file-in/file-out route. Also rejected: building Scan-to-PDF (needs a mobile capture
+companion OmniX doesn't have) and a "create a workflow" builder (already covered by the deliberately
+deferred batch-pipelines decision in STATUS.md's P1 table, same reliability concerns apply).
+**ASSUMED:** the endpoint paths/field names verified against `main` match whatever `stirlingtools/stirling-pdf:latest`
+resolves to when actually run — the upstream repo has restructured significantly (controller packages
+moved, proprietary/SaaS modules added) since the `v2.13.1` OmniX last live-verified against
+(2026-06-20). Must be reconfirmed live per-endpoint at implementation time, same posture as every
+other "ASSUMED" entry in this file.
+
+### ADR-024 — Hosted single-owner gate uses a signed app session
+**Decision:** The hosted personal deployment presents a branded owner login page and protects pages
+and APIs with an HTTP-only, 30-day, HMAC-signed session cookie. The password is a Production-only
+sensitive Vercel environment variable; hosted requests fail closed if it is absent.
+**Why:** It works cleanly on any device without requiring a Vercel account or browser-native Basic
+Auth prompt, while leaving local development friction-free.
+**Rejected:** leaving a publicly discoverable app with paid-provider routes, or blocking deployment
+on a full multi-user account system. GitHub OAuth remains the preferred future upgrade if needed.
+
+### ADR-023 — Adapter-first hybrid migration with trim as the durable-worker canary
+**Decision:** Keep the existing local SQLite/filesystem/in-process behavior as the default, but route
+newly migrated features through portable `AssetStore` and `JobRepository` interfaces. Use video trim
+as the first Cloud Tasks/Cloud Run operation; it has one input, deterministic FFmpeg work, and no
+paid-provider ambiguity.
+**Why:** This makes the Vercel migration deployable in increments without breaking local development
+or requiring Docker on the laptop. A narrow worker can be smoke-tested for queue identity, Blob
+access, signed callbacks, cleanup, and job visibility before moving costly/generative operations.
+**Rejected:** a big-bang replacement of all routes, or putting FFmpeg/Cloud Tasks inside Vercel
+Functions. Both would make failure isolation and rollback substantially worse.
+
 ### ADR-001 — Single-user personal tool (no auth, no multi-tenancy)
 **Decision:** OmniX serves exactly one user (the owner). No accounts, no sharing, no per-user isolation.
 **Why:** Confirmed scope. Removes the single largest source of complexity.
@@ -138,3 +184,14 @@
 **Rejected:** (a) a generic/bring-your-own-workflow input (e.g. accepting arbitrary workflow JSON from the caller) — unnecessary generality for a single fixed text-to-image function; (b) the `base` Docker image + manually uploading the FLUX.1-schnell checkpoint to network storage — the `flux1-schnell`-tagged image already bundles it, simpler and reproducible; (c) silently treating `s3_url`'s `data` field as if it were base64 (the old normaliser's generic fallback would have done this, producing a corrupted image with no error) — now explicitly branches on `type`.
 **Trade-off:** the `flux1-schnell` image is ~32GB, so the **first** cold start after deploying the endpoint will be slow while RunPod pulls it; subsequent cold starts should be faster only if the same physical worker is reused (not guaranteed on serverless). `numFaces`/image size are fixed at 1024×1024 in the embedded graph for now — a future enhancement could parameterise width/height from `GenerateImageInput` if needed, not done here since the existing managed providers don't expose that either.
 **Verified:** `bun test lib/providers/runpod.test.ts` — 7/7 pass against a fake client (workflow construction, base64 decode, s3_url download, FAILED/timeout/no-image error paths, source-image-edit fast-fail). `tsc`/`build` clean. The actual GPU call remains live-gated on deploying this exact image + funding the endpoint (tracked in [[deferred-api-key-integrations]]).
+
+### ADR-021 — P4 video swap uses documented PixVerse Swap; FaceFusion is a separate explicit RunPod worker contract
+**Decision:** Video face swap's managed provider is `fal-ai/pixverse/swap`, researched against fal's current official documentation: OmniX uploads the target video and reference image, calls `{ video_url, image_url, mode:'person', resolution:'720p', original_sound_switch:true }`, then downloads `video.url`. The GPU fallback is a separate `RUNPOD_FACE_ENDPOINT_ID`, not the ComfyUI image endpoint. Its minimal worker contract is fixed in `lib/providers/runpod-face.ts`: OmniX submits base64 image/video + MIME fields and accepts either `video_url` or `video_base64` in a completed job. The route-level consent gate and default visible FFmpeg video watermark apply regardless of lane.
+**Why:** The managed schema is current and primary-source documented. FaceFusion is not a ComfyUI image workflow, so reusing the image endpoint would be undocumented and brittle. The narrow worker contract isolates the user-deployed piece while retaining normal router fallback and cost accounting.
+**Rejected:** client-side fal keys/uploads; sharing the ComfyUI image endpoint; a UI-only consent marker; unwatermarked default output. **Trade-off:** live verification requires fal funding and a purpose-built FaceFusion worker, so its output normalisation is unit-tested but an external gate.
+
+### ADR-022 — Production hosting is Vercel-led hybrid: Blob + Postgres + Cloud Tasks + private Cloud Run workers
+**Decision:** OmniX production will host the Next.js UI, authenticated browser-facing routes, and provider router on Vercel; use Vercel Blob for durable files, Neon Postgres for the ledger, Google Cloud Tasks for durable dispatch, and private Cloud Run workers for the Stirling-PDF JAR and FFmpeg/Playwright/MotionForge jobs. Local development keeps its SQLite/filesystem/in-process adapters. Browser AR, Konva, and client-side OpenCut remain browser work.
+**Why:** Vercel does not provide persistent local filesystem storage for SQLite/workspace files, and a function lifecycle is unsuitable for the current un-awaited job runner or bundled JVM/FFmpeg/Chromium workloads. This preserves Vercel as the personal app's only public surface while giving the binary-heavy workloads a scale-to-zero, bounded worker runtime. The adapter split permits local development without Docker and avoids a one-way big-bang migration.
+**Rejected:** Vercel-only deployment (cannot safely retain SQLite/local outputs or worker processes); a permanently running VM (idle cost for personal use); moving cloud API keys to the browser; continuing to expose filesystem paths as asset identifiers. **Trade-off:** adds managed-service accounts and a durable queue, but each is pay-for-use/scale-to-zero and makes production jobs restart-safe.
+**ASSUMED:** Google Cloud Run + Tasks is the lowest-complexity personal-use worker pairing for this project. The exact region, database plan, owner login provider, size limits, and worker images must be confirmed during Phase A before code migration begins.

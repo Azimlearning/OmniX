@@ -25,6 +25,10 @@ export function escapeSubtitlesPath(p: string): string {
   return p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
 }
 
+export function escapeDrawtext(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/:/g, '\\:').replace(/'/g, "\\'");
+}
+
 function defaultRun(ffmpegPath?: string): RunFn {
   if (ffmpegPath) ffmpeg.setFfmpegPath(ffmpegPath);
   return (job, onProgress) =>
@@ -102,6 +106,22 @@ export function createFfmpegClient({ run, ffmpegPath }: { run?: RunFn; ffmpegPat
         {
           inputs: [{ path: input }],
           outputOptions: ['-vf', `subtitles='${escapeSubtitlesPath(subPath)}'`],
+          output,
+        },
+        onProgress
+      ),
+
+    // A filter always re-encodes video. Audio is copied unchanged. This is deliberately separate
+    // from image watermarking: the P4 safety boundary needs an equally visible marker for video.
+    watermarkVideo: (input: string, output: string, text = 'AI-GENERATED', onProgress?: (n: number) => void) =>
+      exec(
+        {
+          inputs: [{ path: input }],
+          outputOptions: [
+            '-vf',
+            `drawtext=text='${escapeDrawtext(text)}':x=w-text_w-24:y=h-text_h-24:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=8`,
+            '-c:v', 'libx264', '-preset', 'fast', '-crf', '23', '-c:a', 'copy',
+          ],
           output,
         },
         onProgress

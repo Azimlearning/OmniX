@@ -13,6 +13,125 @@ Entry format:
 
 ---
 
+### 2026-07-22 — PDF feature-parity implementation (all 4 phases, unverified — user-directed one-shot build)
+- **Changed:** Implemented every gap from `refdocs/plans/2026-07-22-pdf-feature-parity.md` in one pass,
+  at the user's explicit request to build the whole plan without stopping for confirmation or writing
+  tests (manual testing deferred to the user in production). `lib/stirling/client.ts`: added
+  `addPassword`, `removePassword`, `repair`, `crop`, `addPageNumbers`, `convertToPdfA`, `imagesToPdf`,
+  `convertToPresentation`, `convertToExcel`, `officeToPdf`, `convertToMarkdown`, `listFormFields`,
+  `fillForm`, plus a `fileFieldName` param on the internal multipart builder (the `/api/v1/form/*`
+  endpoints use `"file"`, not the `"fileInput"` convention every other endpoint uses — handled
+  explicitly, not papered over). 13 new routes under `app/api/pdf/`: `protect`, `unlock`, `repair`,
+  `crop`, `page-numbers`, `convert-to-pdfa`, `image-to-pdf`, `convert-to-powerpoint`,
+  `convert-to-excel`, `office-to-pdf`, `convert-to-markdown`, `form-fields`, `form-fill` — all follow
+  the existing local-FormData-to-Stirling pattern (`rotate`/`watermark`'s shape), not the newer
+  Vercel-Blob merge path. `app/pdf/page.tsx`: gallery entries + `FileOpSection` panels for the above, a
+  new "Translate" preset on the existing Ask-Claude panel (reuses `/api/pdf/analyze`, no new backend),
+  a bespoke `FormFillSection` (list fields → fill by name → optional flatten), and a bespoke
+  `ComparePdfSection` wrapping new `components/pdf/ComparePdf.tsx`. Added dependency `pdfjs-dist@6.1.200`
+  for Compare PDF — a 100% client-side, dynamically-imported (`ssr:false`) page-render + pixel-diff
+  viewer, since Compare PDF has no Stirling endpoint to wrap (confirmed against source in the plan).
+- **Decided:** Every Stirling field default was taken from the actual Java request DTOs (fetched from
+  GitHub source, not guessed) — `AddPageNumbersRequest`, `CropPdfForm`, `PdfToPdfARequest`,
+  `AddPasswordRequest`, `ConvertToPdfRequest`, `PDFWithPageNums`, `GeneralFile`, `PdfToPresentationRequest`
+  — continuing the ADR-019/020/025 practice of not repeating the watermark/cert-sign "no working
+  default" bug class. Compare PDF's diff uses a plain per-channel pixel-threshold (32/255) rather than
+  a perceptual/structural diff algorithm — simplest thing that produces a genuinely useful highlight,
+  proportionate to a one-shot build with no live-verification loop.
+- **Deviations:** The plan's execution doc assumed job `type` strings like `pdf/protect`; actual code
+  follows the codebase's real convention (bare `protect`, no module-prefix duplication, since `module`
+  is already a separate DB column) — caught by re-reading `rotate`/`watermark`/`sign` routes before
+  writing new ones, not by following the execution doc literally. The execution doc was also written
+  against `FileOpSection`'s flat-list shape from an older STATUS.md description; actual current
+  `app/pdf/page.tsx` uses a `ToolGallery` + `?tool=` query-param pattern (from unfinished, uncommitted
+  work already in the tree) — implementation followed the real current file, not the stale doc.
+- **Known issues / next steps:** **No live verification was performed** — no Docker Stirling container
+  was run, no browser test, no new unit tests, per explicit user instruction. `bunx tsc --noEmit` and
+  `bun run build` are clean; that is the extent of what was checked. Specific risk areas flagged for
+  the user's manual pass: (1) the ADR-025 version-drift risk — field names were confirmed against
+  Stirling's GitHub `main`, which may not match whatever `stirlingtools/stirling-pdf:latest` resolves
+  to; (2) `/api/v1/form/fill`'s `data` part is sent as a `Blob` with `type: 'application/json'` under
+  Spring's `@RequestPart byte[]` binding — plausible but unverified; (3) Compare PDF's pdfjs worker is
+  loaded from a pinned `unpkg.com` CDN URL, not bundled — untested in this environment's network/CSP
+  conditions. None of this blocks the build; all three are exactly the kind of thing a real run surfaces
+  fast and cheaply fixes (see STATUS.md's fast-follow entry for the full file list).
+
+### 2026-07-22 — PDF feature-parity plan against iLovePDF (planning only, no code)
+- **Changed:** Nothing in code. Added `refdocs/plans/2026-07-22-pdf-feature-parity.md` and its
+  execution doc, plus ADR-025 in `DECISIONS.md`.
+- **Decided:** A feature-by-feature comparison against iLovePDF (via `Design/OmniX Mockup.html`)
+  found 11 real PDF capability gaps (protect/unlock, PDF/A, JPG→PDF, page numbers, crop, repair,
+  PDF→PowerPoint/Excel, Office→PDF, Translate, PDF→Markdown, Forms fill, Compare PDF) never
+  deliberately scoped. Endpoints were verified against the live Stirling-Tools/Stirling-PDF GitHub
+  source before committing them to the plan (ADR-019/020 practice), rather than guessed. Scoped into
+  four phases (A: password/hygiene, B: LibreOffice format round-trip, C: Claude-instruction variant +
+  trivial convert, D: Forms/Compare as their own design passes) — see ADR-025 for full reasoning.
+- **Deviations:** None — this is new scope, not a deviation from an existing plan.
+- **Known issues / next steps:** `docker-compose.yml` pins `stirlingtools/stirling-pdf:latest`, a
+  floating tag; the upstream repo has restructured significantly since the `v2.13.1` last
+  live-verified (2026-06-20), so every endpoint in the plan needs a live re-check against the actual
+  running container before implementation, not just against GitHub `main`. New endpoints also inherit
+  the current hosted/Vercel-migration gap — Stirling-dependent PDF functions stay local-dev-only until
+  the planned Cloud Run worker exists (see the two entries below). No implementation work has started.
+
+### 2026-07-22 — Focused card-to-tool workflow
+- **Changed:** Removed duplicate home-page category filters and converted each module landing page into a function-card gallery: PDF (14), Video (9), Image (3), and Face (3). Selecting a card now opens only that function's workspace via its module URL and provides an explicit back-to-gallery link. Home cards now point straight to their relevant focused tool.
+- **Decided:** Retained the persistent global module bar as the sole cross-module navigation and made category pages tool galleries, matching the supplied reference's one-card-per-function flow without duplicating navigation controls.
+- **Verified:** `bunx tsc --noEmit`, 103 automated tests, local production build, and Vercel production build pass. Browser-verified PDF's 14-card gallery → single Merge workspace, plus Video/Image/Face galleries with 9/3/3 cards after hydration.
+
+### 2026-07-22 — Implemented OmniX brutalist design system
+- **Changed:** Replaced the starter dark/minimal interface with the supplied OmniX design system: Archivo Black / Work Sans / Space Mono typography, light brutalist shell, border-only hierarchy, responsive navigation, module color rails, square controls, and redesigned login. Added the interactive home tool grid, filters, locality badges, and visible cost labels; styled PDF, Video, Image, Face, and Dashboard surfaces consistently without changing their underlying workflows.
+- **Decided:** The home shell uses an honest personal-workspace indicator and links to Dashboard for spend rather than reading the local ledger dynamically in Vercel, because the local database is not a durable hosted service yet. This keeps the home page reliable in production.
+- **Verified:** `bunx tsc --noEmit`, 103 automated tests, and Vercel production build pass. Browser-verified production sign-in, home rendering (white background + Archivo Black), all 10 cards, and client-side category filtering.
+
+### 2026-07-22 — Configurable PDF merge order and output name
+- **Changed:** The Merge PDFs panel now displays selected files in their exact merge order, with Up/Down controls. It also provides an optional output filename field; `.pdf` is supplied automatically when omitted.
+- **Decided:** Output files use a unique private Blob folder while retaining the requested filename as the Blob basename, so a secure signed download retains the human-friendly name without collisions.
+- **Verified:** 103 tests pass; TypeScript and production build pass. Production smoke test uploaded two PDFs in reverse order, verified the output page dimensions preserved that order, and confirmed `Quarterly report.pdf` in the download header.
+
+### 2026-07-22 — Large hosted PDF merge via private Vercel Blob
+- **Changed:** Added the constrained `/api/pdf/upload` client-upload handler and updated the PDF merge UI to send each input directly to private Vercel Blob. `/api/pdf/merge` now retrieves the staged files, merges them with `pdf-lib`, writes the result back to private Blob, and returns a five-minute signed download URL.
+- **Decided:** Keep merge inputs ephemeral (delete them after a successful merge) and use a short-lived, pathname-scoped download grant for outputs. This removes the Vercel Function 4.5 MB request/response bottleneck without making personal PDFs public.
+- **Verified:** `bun run test` — 103 pass / 0 fail; `bunx tsc --noEmit` and `bun run build` clean. Deployed production successfully and completed both direct-Blob and browser-client-equivalent authenticated upload → merge → signed-download smoke tests; each returned a valid two-page PDF.
+- **Known issues / next steps:** Large PDF operations other than merge still depend on the planned Cloud Run PDF worker.
+
+### 2026-07-22 — Branded owner login and Vercel-native PDF merge
+- **Changed:** Replaced the browser Basic Auth prompt with `/login`, a password form, a signed HTTP-only owner-session cookie, and sign-out control. Converted `/api/pdf/merge` to a `pdf-lib` implementation that runs directly in a Vercel Function and returns an immediate PDF download; the PDF page now handles that download response.
+- **Decided:** Merge is a safe small PDF operation to run serverlessly. The remaining Stirling-dependent PDF functions stay explicitly unavailable in the hosted app until the planned Cloud Run worker exists.
+- **Verified:** `bun run test` — 103 pass / 0 fail; `bunx tsc --noEmit` and `bun run build` clean. New tests verify signed session tamper rejection and a real two-document PDF merge. Production smoke test signed in through `/api/auth/login`, merged two generated PDFs through `/api/pdf/merge`, received an `application/pdf` attachment, and validated the result contains two pages.
+- **Known issues / next steps:** Do not represent other PDF/video local-service functions as Vercel-ready yet; they still need the planned Cloud Run workers.
+
+### 2026-07-21 — First persistent Vercel deployment and owner access gate
+- **Changed:** Created and linked the `azimlearnings-projects/omnix` Vercel project to `Azimlearning/OmniX`; deployed production at `https://omnix-phi.vercel.app`. Added Next.js 16 `proxy.ts`, an optional local / fail-closed hosted owner gate, and an environment template. Added Production-sensitive values for the owner password and the locally configured Anthropic, OpenAI, Gemini, fal, and Hugging Face provider keys; laptop-only Stirling and FFmpeg settings were deliberately not copied.
+- **Decided:** ADR-024 uses Vercel deployment protection plus app-level Basic Auth as a simple defence-in-depth single-owner boundary. The app's code is also directly deployed from the current workspace; commit/push the changes before relying on Git-triggered deployments for later updates.
+- **Verified:** local `bun run test` (101 pass), TypeScript, and production build all pass with the new Proxy route. Vercel reported both production deployments `READY`; external anonymous probes reach Vercel's own sign-in barrier before the application proxy, as intended.
+- **Known issues / next steps:** Vercel Blob/Neon and Cloud Run workers are still required for durable files/history and PDF/FFmpeg workflows. Image/managed AI keys are available in Production, but local SQLite/workspace paths must not be treated as persistent hosted storage until the migration is provisioned and switched on.
+
+### 2026-07-22 — Fix hosted owner-gate HTTP header compatibility
+- **Changed:** Replaced the Unicode em dash in the `WWW-Authenticate` realm in `proxy.ts` with an ASCII-only value.
+- **Why:** Vercel's Web Handler rejects non-Latin-1 HTTP header values, which caused protected hosted requests to fail with a 500 after deployment routing was corrected.
+- **Verified:** Identified from the production runtime log (`ByteString` conversion error at character value 8212); redeployment follows this correction.
+
+### 2026-07-21 — First implemented Vercel/Cloud Run production-migration slice
+- **Changed:** Added local/Blob asset storage and SQLite/Neon job-repository adapters, Neon production schema, Cloud Tasks payload dispatch, signed worker callbacks, and a private FFmpeg Cloud Run worker scaffold. Image generate/edit/canvas plus dashboard, job polling, and safe downloads now use portable logical asset keys. `video/trim` switches to a durable Blob → Neon → Cloud Tasks → Cloud Run path only when production variables are explicitly enabled; its original local runner remains default.
+- **Decided:** ADR-023 adopts adapter-first migration and video trim as the worker canary. `@google-cloud/tasks` is a Next.js server-external package because its dynamic gRPC dependencies cannot be bundled by Turbopack.
+- **Deviations:** Direct browser-to-Blob uploads, owner authentication, data import, the PDF worker, and remaining route migrations are intentionally not claimed complete; they need the owner-provisioned staging resources and further implementation.
+- **Verified:** `bun run test` — 101 pass / 0 fail; `bunx tsc --noEmit` clean; `node --check deploy/media-worker/server.mjs` clean; `bun run build` clean. The pre-existing non-fatal Turbopack NFT warning remains limited to the legacy workspace reader.
+- **Known issues / next steps:** Provision Vercel Blob, Neon, Google Cloud Tasks/Run, the service account/IAM, and owner auth; run the `deploy/neon/001_omnix.sql` migration; deploy the media worker privately and perform the trim staging smoke test before moving additional binary workloads.
+
+### 2026-07-21 — Vercel production-migration plan and execution sequence
+- **Changed:** Added `refdocs/plans/2026-07-21-vercel-production-migration.md` and its execution companion. They map the actual current dependencies — local filesystem outputs, SQLite, in-process jobs, Stirling JAR, FFmpeg, and Playwright — to a staged Vercel-led production architecture without changing application code yet.
+- **Decided:** ADR-022 records the proposed hybrid boundary: Vercel + Blob + Neon Postgres for the public app/data, Cloud Tasks for durable dispatch, and private scale-to-zero Cloud Run workers for binary workloads. Local adapters remain during migration and for developer fallback.
+- **Deviations:** None; this is planning only. The existing completion/live-verification plan remains valid and should be completed before production cutover where practical.
+- **Known issues / next steps:** Owner must create/budget the external accounts and choose deployment region/identity details during Phase A. No production code or infrastructure has been created by this planning session.
+
+### 2026-07-21 — P4 Stage C + P5 completion implementation
+- **Changed:** Added plan/execution records, async consent-gated video face swap, documented fal PixVerse Swap provider, optional RunPod FaceFusion worker provider, FFmpeg visible video watermark, generic job polling, and the video face-swap UI. Added `/dashboard` with ledger-derived spend/history, provider-chain visibility, and job-id-only workspace downloads. `bun run test` now intentionally scopes to OmniX `config/` and `lib/` tests instead of discovering vendored upstream suites.
+- **Decided:** ADR-021 records the documented managed schema and the separate explicit FaceFusion worker contract. The safety boundary remains route-enforced and lane-independent.
+- **Deviations:** The final interactive all-module click-through and paid/service live runs need the account-holder actions listed in the completion roadmap; they remain explicit gates rather than being claimed complete.
+- **Verified:** `bun run test` — 97 pass / 0 fail; `bunx tsc --noEmit` clean; `bun run build` succeeds with `/dashboard`, `/api/jobs/[id]`, `/api/workspace/download`, and `/api/face/swap-video` registered. Turbopack retains a non-fatal NFT trace warning for the deliberately dynamic, validated workspace-output reader.
+- **Known issues / next steps:** Fund fal, enable Gemini billing, deploy/configure RunPod image + FaceFusion endpoints, start Docker, then complete the batched live-verification checklist in `refdocs/execution/2026-07-21-p4-stage-c-p5-polish.md`.
+
 ### 2026-06-24 — P4 Stage B: face-swap backend with the consent/watermark safety boundary enforced in the route; fal-ai/face-swap schema flagged ASSUMED (its PRD-cited fallback is now deprecated)
 - **Changed:** New `lib/face/watermark.ts` (`applyWatermark`) — composites a real, visible bottom-right text watermark (SVG, drawn via `sharp`) plus an EXIF `ImageDescription` tag onto a result image; fully unit-tested with zero network (`lib/face/watermark.test.ts` generates its own synthetic images via `sharp({create:...})`). New `lib/providers/fal-faceswap.ts` (`createFalSwapFace`) — same DI-factory shape as every other provider (`fal.ts`, `runpod.ts`): uploads both images via `fal.storage.upload`, calls `fal-ai/face-swap` with `{ base_image_url, swap_image_url }`, expects `{ image: { url } }`. New `swapFaceChain` in `config/providers.ts` (the Cloud-GPU FaceFusion entry is a `TODO` for Stage C). New `app/api/face/swap/route.ts` — same synchronous request/response pattern as `/api/image/generate`/`edit` (fal's swap is a single fast call, not a multi-minute encode, so no `startJob`/poll). New `FaceSwapSection` on `app/face/page.tsx` — two file inputs, a highlighted consent checkbox with real reminder text, a watermark toggle (defaulted **on**), submit disabled until consent is checked.
 - **Found (a real, useful gap in the PRD's own plan):** researched `fal-ai/face-swap`'s current input schema and found **no live, primary-source documentation** — fal.ai's own `/api` pages 404'd without auth at research time. More importantly, the PRD's explicitly-cited fallback option, `easel-ai/advanced-face-swap`, is now confirmed **deprecated** ("This model is no longer supported," per fal's own page) — so one of the PRD's two named face-swap options is already gone. Implemented `fal-faceswap.ts` against the most consistent field-naming convention observed across fal's other still-active image models, and flagged the assumption explicitly in code comments and ADR-019 — same posture as RunPod's worker-output normaliser (ADR-017): build + unit-test now, reconfirm the exact schema at live-verification time.

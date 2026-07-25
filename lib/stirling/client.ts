@@ -21,20 +21,41 @@ export interface StirlingClientOptions {
   fetchFn?: typeof fetch;
 }
 
+export interface FormFieldExtraction {
+  // Shape is passed through verbatim from Stirling's /api/v1/form/fields response — a personal
+  // tool doesn't need a validated schema for this, just the raw JSON to show the user.
+  [key: string]: unknown;
+}
+
 export function createStirlingClient({ baseUrl, fetchFn = fetch }: StirlingClientOptions) {
   async function postMultipart(
     path: string,
     label: string,
     files: StirlingFile[],
     fields: Record<string, string | string[]> = {},
-    namedFiles: Record<string, StirlingFile> = {}
+    namedFiles: Record<string, StirlingFile> = {},
+    fileFieldName: string = 'fileInput'
   ): Promise<Buffer> {
+    const form = buildForm(files, fields, namedFiles, fileFieldName);
+    const res = await fetchFn(`${baseUrl}${path}`, { method: 'POST', body: form });
+    if (!res.ok) {
+      throw new Error(`Stirling ${label} failed: ${res.status} ${await res.text()}`);
+    }
+    return Buffer.from(await res.arrayBuffer());
+  }
+
+  function buildForm(
+    files: StirlingFile[],
+    fields: Record<string, string | string[]>,
+    namedFiles: Record<string, StirlingFile>,
+    fileFieldName: string
+  ): FormData {
     const form = new FormData();
     for (const f of files) {
       // Content-Type matters here: confirmed live against Stirling 2.13.1 — convert-pdf-to-word
       // (and likely other format-sensitive endpoints) reject an untyped Blob with a bare 400,
       // while merge/split/rotate etc. don't care. Always declare it.
-      form.append('fileInput', new Blob([Uint8Array.from(f.buffer)], { type: f.mimeType ?? 'application/pdf' }), f.name);
+      form.append(fileFieldName, new Blob([Uint8Array.from(f.buffer)], { type: f.mimeType ?? 'application/pdf' }), f.name);
     }
     for (const [fieldName, f] of Object.entries(namedFiles)) {
       form.append(fieldName, new Blob([Uint8Array.from(f.buffer)], { type: f.mimeType ?? 'application/octet-stream' }), f.name);
@@ -46,11 +67,19 @@ export function createStirlingClient({ baseUrl, fetchFn = fetch }: StirlingClien
         form.append(key, value);
       }
     }
+    return form;
+  }
+
+  // /api/v1/form/* is a plain @RestController on a different DTO convention from every other
+  // endpoint here — the file field is literally named "file", not "fileInput" (confirmed against
+  // source 2026-07-22). Sending "fileInput" would silently 400, the same class of bug as the
+  // watermark/cert-sign missing-default NPEs.
+  async function postMultipartJson<T>(path: string, label: string, form: FormData): Promise<T> {
     const res = await fetchFn(`${baseUrl}${path}`, { method: 'POST', body: form });
     if (!res.ok) {
       throw new Error(`Stirling ${label} failed: ${res.status} ${await res.text()}`);
     }
-    return Buffer.from(await res.arrayBuffer());
+    return (await res.json()) as T;
   }
 
   return {
@@ -151,6 +180,115 @@ export function createStirlingClient({ baseUrl, fetchFn = fetch }: StirlingClien
         },
         namedFiles
       );
+    },
+
+    // All 8 `prevent*` restriction flags are hardcoded false — a single-user tool has no reason to
+    // restrict its own future reader, only to gate opening the file. keyLength 256 is the strongest
+    // of Stirling's allowed values (40/128/256, confirmed against source). ownerPassword defaults to
+    // the same value as password when not given a distinct one — Stirling requires the field present.
+    addPassword: (file: StirlingFile, opts: { password: string; ownerPassword?: string }) =>
+      postMultipart('/api/v1/security/add-password', 'add-password', [file], {
+        password: opts.password,
+        ownerPassword: opts.ownerPassword ?? opts.password,
+        keyLength: '256',
+        preventAssembly: 'false',
+        preventExtractContent: 'false',
+        preventExtractForAccessibility: 'false',
+        preventFillInForm: 'false',
+        preventModify: 'false',
+        preventModifyAnnotations: 'false',
+        preventPrinting: 'false',
+        preventPrintingFaithful: 'false',
+      }),
+
+    removePassword: (file: StirlingFile, password: string) =>
+      postMultipart('/api/v1/security/remove-password', 'remove-password', [file], { password }),
+
+    // PDFFile-only DTO (no extra fields) — Ghostscript primary, qpdf then PDFBox fallback server-side.
+    repair: (file: StirlingFile) => postMultipart('/api/v1/misc/repair', 'repair', [file]),
+
+    // MVP only exposes whitespace auto-crop (no coordinate-picker UI exists yet in OmniX to drive
+    // manual x/y/width/height). removeDataOutsideCrop defaults true server-side, left unset here.
+    crop: (file: StirlingFile) =>
+      postMultipart('/api/v1/general/crop', 'crop', [file], { autoCrop: 'true' }),
+
+    // Source marks fontSize/fontType REQUIRED despite having schema defaults — same "send explicit
+    // despite documented default" gotcha as watermark/cert-sign/html-to-pdf. position 1-9 grid
+    // (8 = bottom-center); customText "{n}" prints the bare page number.
+    addPageNumbers: (file: StirlingFile, opts: { position?: number; startingNumber?: number } = {}) =>
+      postMultipart('/api/v1/misc/add-page-numbers', 'add-page-numbers', [file], {
+        customMargin: 'medium',
+        fontSize: '12',
+        fontType: 'helvetica',
+        fontColor: '#000000',
+        zeroPad: '0',
+        position: String(opts.position ?? 8),
+        startingNumber: String(opts.startingNumber ?? 1),
+        pagesToNumber: 'all',
+        customText: '{n}',
+      }),
+
+    // outputFormat allowableValues confirmed: pdfa/pdfa-1/pdfa-2/pdfa-2b/pdfa-3/pdfa-3b/pdfx.
+    // MVP fixes "pdfa" (the common case) and non-strict (a failed strict conversion errors instead
+    // of returning a best-effort file — not what a single user wants by default).
+    convertToPdfA: (file: StirlingFile) =>
+      postMultipart('/api/v1/convert/pdf/pdfa', 'pdf-to-pdfa', [file], {
+        outputFormat: 'pdfa',
+        strict: 'false',
+      }),
+
+    // fileInput is an array field here (multi-image) — postMultipart already appends every entry
+    // in `files` under the same field name, so passing multiple StirlingFiles just works.
+    imagesToPdf: (files: StirlingFile[]) =>
+      postMultipart('/api/v1/convert/img/pdf', 'img-to-pdf', files, {
+        fitOption: 'fillPage',
+        colorType: 'color',
+        autoRotate: 'false',
+      }),
+
+    // allowableValues: ppt/pptx/odp. LARGE_WEIGHT server-side hint (LibreOffice-backed) — give
+    // callers a longer timeout than the Phase A operations.
+    convertToPresentation: (file: StirlingFile) =>
+      postMultipart('/api/v1/convert/pdf/presentation', 'pdf-to-presentation', [file], {
+        outputFormat: 'pptx',
+      }),
+
+    // Tabula-based table extraction, one sheet per detected table — not a generic converter. A PDF
+    // with no tabular structure legitimately produces a near-empty workbook; that's not a bug.
+    convertToExcel: (file: StirlingFile, pageNumbers: string = 'all') =>
+      postMultipart('/api/v1/convert/pdf/xlsx', 'pdf-to-excel', [file], { pageNumbers }),
+
+    // One LibreOffice-backed endpoint covers Word/Excel/PowerPoint/RTF/ODF-family → PDF. Source
+    // validates by the *filename's* extension, not content-type — the caller must preserve the
+    // real original filename (same "filename matters" lesson as convert-to-word/html-to-pdf).
+    officeToPdf: (file: StirlingFile) =>
+      postMultipart('/api/v1/convert/file/pdf', 'office-to-pdf', [file]),
+
+    // PDFFile-only DTO. Returns raw text/markdown bytes, not a PDF — caller must not assume a .pdf
+    // output extension the way every other convert* method here can.
+    convertToMarkdown: (file: StirlingFile) =>
+      postMultipart('/api/v1/convert/pdf/markdown', 'pdf-to-markdown', [file]),
+
+    // /api/v1/form/* uses "file" as the multipart field name (not "fileInput" — see buildForm's
+    // fileFieldName param and the comment on postMultipartJson). Returns JSON describing each form
+    // field, not a file — used to let the UI show the user what fields exist before filling them.
+    listFormFields: (file: StirlingFile) => {
+      const form = buildForm([file], {}, {}, 'file');
+      return postMultipartJson<FormFieldExtraction>('/api/v1/form/fields', 'form-fields', form);
+    },
+
+    // values is a plain field->value JSON object, sent as the "data" multipart part per source
+    // (@RequestPart(value = "data")) — a raw JSON string, not form fields.
+    fillForm: (file: StirlingFile, values: Record<string, string>, flatten: boolean = false) => {
+      const form = buildForm([file], { flatten: String(flatten) }, {}, 'file');
+      form.append('data', new Blob([JSON.stringify(values)], { type: 'application/json' }), 'data.json');
+      return (async () => {
+        const res = await fetchFn(`${baseUrl}/api/v1/form/fill`, { method: 'POST', body: form });
+        if (!res.ok) {
+          throw new Error(`Stirling form-fill failed: ${res.status} ${await res.text()}`);
+        }
+        return Buffer.from(await res.arrayBuffer());
+      })();
     },
   };
 }

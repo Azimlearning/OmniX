@@ -7,6 +7,8 @@ import { falGenerateVideo, type GenerateVideoInput } from '@/lib/providers/fal';
 import { runpodGenerateImage } from '@/lib/providers/runpod';
 import { hfGenerateImage } from '@/lib/providers/huggingface';
 import { falSwapFace, type SwapFaceInput } from '@/lib/providers/fal-faceswap';
+import { falSwapFaceVideo, type SwapFaceVideoInput } from '@/lib/providers/fal-video-faceswap';
+import { runpodSwapFaceVideo } from '@/lib/providers/runpod-face';
 
 export const analyzeDocumentChain: ProviderChainEntry<{ text: string; instruction: string }, string>[] = [
   { name: 'anthropic-claude-sonnet', kind: 'managed', run: anthropicAnalyzeDocument },
@@ -51,4 +53,39 @@ export const generateVideoChain: ProviderChainEntry<GenerateVideoInput, Buffer>[
 export const swapFaceChain: ProviderChainEntry<SwapFaceInput, Buffer>[] = [
   { name: 'fal-faceswap', kind: 'managed', run: falSwapFace },
   // TODO (P4 Stage C): Cloud-GPU FaceFusion (RunPod) as the unrestricted/longer-job fallback.
+];
+
+// P4 Stage C. The managed PixVerse route is first; the separate RunPod FaceFusion worker is the
+// GPU fallback or can be selected alone through filterChainByForce(..., 'gpu'). Both return bytes
+// to the route, which applies the same visible watermark and consent boundary independent of lane.
+export const swapFaceVideoChain: ProviderChainEntry<SwapFaceVideoInput, Buffer>[] = [
+  { name: 'fal-pixverse-swap', kind: 'managed', run: falSwapFaceVideo },
+  { name: 'runpod-facefusion', kind: 'gpu', run: runpodSwapFaceVideo },
+];
+
+type CatalogEntry = { name: string; kind: 'managed' | 'gpu' | 'local'; configured: boolean };
+const configured = (name: string) => {
+  if (name === 'anthropic-claude-sonnet') return !!process.env.ANTHROPIC_API_KEY;
+  if (name === 'gemini-2.5-flash-image') return !!process.env.GEMINI_API_KEY;
+  if (name === 'openai-gpt-image-1' || name === 'openai-whisper') return !!process.env.OPENAI_API_KEY;
+  if (name === 'huggingface') return !!process.env.HF_TOKEN;
+  if (name === 'runpod-comfyui-flux') return !!process.env.RUNPOD_API_KEY && !!process.env.RUNPOD_IMAGE_ENDPOINT_ID;
+  if (name === 'runpod-facefusion') return !!process.env.RUNPOD_API_KEY && !!process.env.RUNPOD_FACE_ENDPOINT_ID;
+  if (name.startsWith('fal-')) return !!process.env.FAL_KEY;
+  return true;
+};
+const catalog = (feature: string, chain: readonly { name: string; kind: CatalogEntry['kind'] }[]) => ({
+  feature,
+  entries: chain.map((entry) => ({ ...entry, configured: configured(entry.name) })),
+});
+
+// This derives the dashboard from the actual executable chains above; it is never a second copy of
+// routing order. Secrets are represented only by an environment-variable presence boolean.
+export const providerChainCatalog = [
+  catalog('PDF analysis', analyzeDocumentChain),
+  catalog('Image generation', generateImageChain),
+  catalog('Video generation', generateVideoChain),
+  catalog('Transcription', transcribeChain),
+  catalog('Photo face swap', swapFaceChain),
+  catalog('Video face swap', swapFaceVideoChain),
 ];

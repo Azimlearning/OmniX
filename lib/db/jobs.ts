@@ -18,6 +18,13 @@ export interface Job {
   updated_at: string;
 }
 
+export interface JobSummary {
+  totalJobs: number;
+  totalCost: number;
+  byModule: { module: Module; jobs: number; cost: number }[];
+  byProvider: { provider: string; jobs: number; cost: number }[];
+}
+
 export function createJob(
   db: SqliteDatabase,
   params: { module: Module; type: string; input_path?: string }
@@ -32,6 +39,36 @@ export function createJob(
 export function getJob(db: SqliteDatabase, id: string): Job | undefined {
   const row = db.prepare(`SELECT * FROM jobs WHERE id = ?`).get(id) as Job | null;
   return row ?? undefined;
+}
+
+// Read-side helpers for the P5 dashboard. Costs are estimates recorded at completion; keeping the
+// aggregation here means every module gets the same accounting view without a second ledger.
+export function listJobs(db: SqliteDatabase, limit = 100): Job[] {
+  const safeLimit = Math.max(1, Math.min(Math.floor(limit), 500));
+  return db
+    .prepare(`SELECT * FROM jobs ORDER BY created_at DESC, rowid DESC LIMIT ?`)
+    .all(safeLimit) as Job[];
+}
+
+export function getJobSummary(db: SqliteDatabase): JobSummary {
+  const totals = db
+    .prepare(`SELECT COUNT(*) AS totalJobs, COALESCE(SUM(cost_estimate), 0) AS totalCost FROM jobs`)
+    .get() as { totalJobs: number; totalCost: number };
+  const byModule = db
+    .prepare(
+      `SELECT module, COUNT(*) AS jobs, COALESCE(SUM(cost_estimate), 0) AS cost
+       FROM jobs GROUP BY module ORDER BY module`
+    )
+    .all() as JobSummary['byModule'];
+  const byProvider = db
+    .prepare(
+      `SELECT COALESCE(provider, 'local / not recorded') AS provider, COUNT(*) AS jobs,
+              COALESCE(SUM(cost_estimate), 0) AS cost
+       FROM jobs GROUP BY provider ORDER BY cost DESC, provider ASC`
+    )
+    .all() as JobSummary['byProvider'];
+
+  return { totalJobs: Number(totals.totalJobs), totalCost: Number(totals.totalCost), byModule, byProvider };
 }
 
 export function updateJobStatus(

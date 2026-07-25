@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { join } from 'path';
-import { mkdir, writeFile } from 'fs/promises';
-import { homedir } from 'os';
-import { db } from '@/lib/db/client';
-import { createJob, updateJobStatus } from '@/lib/db/jobs';
+import { randomUUID } from 'crypto';
+import { jobRepository } from '@/lib/repository';
 import { runChain, filterChainByForce } from '@/lib/providers/router';
 import { generateImageChain } from '@/config/providers';
-
-const WORKSPACE = process.env.OMNIX_WORKSPACE_DIR ?? join(homedir(), 'OmniX', 'workspace');
+import { assetStore } from '@/lib/storage';
 
 export async function POST(req: NextRequest) {
   let body: { prompt?: string; force?: string };
@@ -28,26 +24,28 @@ export async function POST(req: NextRequest) {
   }
   const force = body.force as 'gpu' | 'local' | undefined;
 
-  const job = createJob(db, { module: 'image', type: 'generate' });
+  const jobs = jobRepository();
+  const job = await jobs.create({ module: 'image', type: 'generate', requestJson: { prompt, force: force ?? null } });
   try {
-    updateJobStatus(db, job.id, 'running');
+    await jobs.updateStatus(job.id, 'running');
     const result = await runChain(filterChainByForce(generateImageChain, force), { prompt });
 
-    const outDir = join(WORKSPACE, 'image');
-    await mkdir(outDir, { recursive: true });
-    const outPath = join(outDir, `generated-${job.id}.png`);
-    await writeFile(outPath, result.data);
+    const output = await assetStore().put({
+      key: `image/generated-${job.id}-${randomUUID()}.png`,
+      data: result.data,
+      contentType: 'image/png',
+    });
 
-    const done = updateJobStatus(db, job.id, 'done', {
-      output_path: outPath,
+    const done = await jobs.updateStatus(job.id, 'done', {
+      outputAssetKey: output.key,
       provider: result.provider,
-      cost_estimate: result.costEstimate,
+      costEstimate: result.costEstimate,
     });
     // Inline the bytes too (not just output_path) so the UI can preview the result immediately —
     // unlike PDF outputs, an image result is only useful in this tool if you can actually see it.
     return NextResponse.json({ job: done, imageBase64: result.data.toString('base64') });
   } catch (err) {
-    const failed = updateJobStatus(db, job.id, 'failed', {
+    const failed = await jobs.updateStatus(job.id, 'failed', {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json({ job: failed }, { status: 502 });

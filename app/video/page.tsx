@@ -1,27 +1,24 @@
 'use client';
-import { useState, useRef, useEffect } from 'react';
+import { Suspense, useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { ToolGallery, type GalleryTool } from '@/components/tools/ToolGallery';
 
 export default function VideoEditorPage() {
+  return <Suspense fallback={<ToolPageLoading />}><VideoEditorContent /></Suspense>;
+}
+
+function VideoEditorContent() {
+  const activeTool = useSearchParams().get('tool');
+  if (!activeTool) return <ToolGallery module="video" title="Video Editor" description="Choose one video function to open a focused workspace. Processing and AI cost information stays attached to the action." tools={VIDEO_TOOLS} />;
+  const toolName = VIDEO_TOOLS.find((tool) => tool.id === activeTool)?.title ?? 'Video Tool';
   return (
-    <main className="p-8 space-y-10 max-w-2xl">
-      <h1 className="text-2xl font-semibold">Video Editor</h1>
-      <p className="text-xs text-gray-500">
-        Local FFmpeg processing (runs as a background job — watch the progress bar) plus cloud AI
-        captions and generation. Outputs are written to <code>~/OmniX/workspace/video/</code>.
-      </p>
+    <main className="module-page module-video focused-tool-page space-y-6">
+      <Link className="back-link" href="/video">← All Video tools</Link>
+      <p className="module-kicker">Video editor · focused workspace</p>
+      <h1>{toolName}</h1>
 
-      <Link
-        href="/video/editor"
-        className="block border rounded p-4 hover:bg-gray-50 space-y-1"
-      >
-        <span className="block font-medium">Open the timeline editor →</span>
-        <span className="block text-xs text-gray-500">
-          Multi-track editing — layers, trim, text overlays, transitions. Projects autosave locally.
-        </span>
-      </Link>
-
-      <FileOpSection
+      {activeTool === 'trim' && <FileOpSection
         title="Trim"
         endpoint="/api/video/trim"
         fileFields={[{ name: 'file', label: 'Video', accept: 'video/*' }]}
@@ -29,8 +26,8 @@ export default function VideoEditorPage() {
           { name: 'start', label: 'Start (seconds)', type: 'number', defaultValue: '0' },
           { name: 'duration', label: 'Duration (seconds)', type: 'number', defaultValue: '5' },
         ]}
-      />
-      <FileOpSection
+      />}
+      {activeTool === 'transcode' && <FileOpSection
         title="Transcode to MP4 (H.264)"
         endpoint="/api/video/transcode"
         fileFields={[{ name: 'file', label: 'Video', accept: 'video/*' }]}
@@ -38,38 +35,56 @@ export default function VideoEditorPage() {
           { name: 'crf', label: 'Quality CRF (0-51, lower = better, optional)', type: 'number', optional: true },
           { name: 'preset', label: 'Preset (e.g. fast, slow — optional)', optional: true },
         ]}
-      />
-      <FileOpSection
+      />}
+      {activeTool === 'audio' && <FileOpSection
         title="Extract Audio (MP3)"
         endpoint="/api/video/extract-audio"
         fileFields={[{ name: 'file', label: 'Video', accept: 'video/*' }]}
-      />
-      <FileOpSection
+      />}
+      {activeTool === 'concat' && <FileOpSection
         title="Concatenate clips"
         endpoint="/api/video/concat"
         fileFields={[{ name: 'files', label: 'Videos (2+, same codec/size)', accept: 'video/*', multiple: true, minFiles: 2 }]}
         outputHint="Clips must share codec/resolution for the fast stream-copy join."
-      />
-      <FileOpSection
+      />}
+      {activeTool === 'subtitles' && <FileOpSection
         title="Burn-in Subtitles"
         endpoint="/api/video/burn-subtitles"
         fileFields={[
           { name: 'file', label: 'Video', accept: 'video/*' },
           { name: 'subtitles', label: 'Subtitles (.srt/.vtt)', accept: '.srt,.vtt,.ass' },
         ]}
-      />
-      <FileOpSection
+      />}
+      {activeTool === 'transcribe' && <FileOpSection
         title="Auto-captions (transcribe → .srt)"
         endpoint="/api/video/transcribe"
         fileFields={[{ name: 'file', label: 'Audio or video', accept: 'audio/*,video/*' }]}
         outputHint="Uses OpenAI Whisper. The .srt output can be fed into Burn-in Subtitles."
-      />
+      />}
 
-      <GenerateSection />
-      <MotionForgeSection />
+      {activeTool === 'generate' && <GenerateSection />}
+      {activeTool === 'seedance' && <SeedanceSection />}
+      {activeTool === 'motion' && <MotionForgeSection />}
     </main>
   );
 }
+
+function ToolPageLoading() {
+  return <main className="module-page module-video"><p className="module-kicker">Loading workspace</p></main>;
+}
+
+const VIDEO_TOOLS: GalleryTool[] = [
+  { id: 'editor', href: '/video/editor', icon: '▤', title: 'Timeline Editor', description: 'Open the multi-track timeline for clips, layers, text, and transitions.' },
+  { id: 'trim', icon: '✂', title: 'Trim Clip', description: 'Cut a video to a selected start and duration.' },
+  { id: 'transcode', icon: '▣', title: 'Transcode MP4', description: 'Convert a video to H.264 MP4.' },
+  { id: 'audio', icon: '♪', title: 'Extract Audio', description: 'Extract an MP3 audio track from a video.' },
+  { id: 'concat', icon: '+', title: 'Join Clips', description: 'Concatenate matching clips into one video.' },
+  { id: 'subtitles', icon: '≡', title: 'Burn Subtitles', description: 'Embed an SRT, VTT, or ASS subtitle track.' },
+  { id: 'transcribe', icon: '◐', title: 'Auto Captions', description: 'Generate SRT captions using Whisper.', leaves: true, cost: '~4¢' },
+  { id: 'generate', icon: '✺', title: 'Generate Video', description: 'Create a video from a prompt through fal.ai.', leaves: true, cost: '~12¢' },
+  { id: 'seedance', icon: 'D', title: 'Seedance Director', description: 'Turn intent, action, camera, and references into a production prompt.', leaves: false },
+  { id: 'motion', icon: 'M', title: 'MotionForge', description: 'Render kinetic typography into a video.' },
+];
 
 interface FieldConfig {
   name: string;
@@ -182,7 +197,7 @@ function FileOpSection({
   }
 
   return (
-    <section className="space-y-3 border-t pt-6">
+    <section className="tool-panel space-y-3">
       <h2 className="text-lg font-medium">{title}</h2>
       {outputHint && <p className="text-xs text-gray-500">{outputHint}</p>}
       {fileFields.map((ff) => (
@@ -283,7 +298,7 @@ function MotionForgeSection() {
   }
 
   return (
-    <section className="space-y-3 border-t pt-6">
+    <section className="tool-panel space-y-3">
       <h2 className="text-lg font-medium">MotionForge Kinetic Typography (server render)</h2>
       <p className="text-xs text-gray-500">
         Renders one MotionForge effect headlessly (Playwright screenshots each frame, FFmpeg
@@ -376,7 +391,7 @@ function GenerateSection() {
   }
 
   return (
-    <section className="space-y-3 border-t pt-6">
+    <section className="tool-panel space-y-3">
       <h2 className="text-lg font-medium">Generate Video (AI)</h2>
       <p className="text-xs text-gray-500">
         Text→video via fal.ai. Add a public image URL for image→video. Requires <code>FAL_KEY</code>.
@@ -415,4 +430,29 @@ function GenerateSection() {
       )}
     </section>
   );
+}
+
+function SeedanceSection() {
+  const [values, setValues] = useState({ intent: '', subject: '', action: '', endpoint: '', camera: '', lighting: '', sound: '' });
+  const [result, setResult] = useState('');
+  const [status, setStatus] = useState('');
+  function update(key: keyof typeof values, value: string) { setValues((current) => ({ ...current, [key]: value })); }
+  async function compile() {
+    if (!values.intent || !values.subject || !values.action || !values.endpoint) { setStatus('Intent, subject, action, and endpoint are required.'); return; }
+    const response = await fetch('/api/video/seedance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
+    const data = await response.json();
+    setResult(data.prompt ?? '');
+    setStatus(response.ok ? 'Prompt ready. You can send it to Generate Video.' : data.error ?? 'Unable to compile prompt.');
+  }
+  return <section className="tool-panel space-y-3">
+    <h2 className="text-lg font-medium">Seedance Director</h2>
+    <p className="text-xs text-gray-500">Build one coherent visual beat before spending a generation.</p>
+    {([['intent', 'What should the viewer feel?'], ['subject', 'Subject and setting'], ['action', 'One visible action'], ['endpoint', 'How should the shot end'], ['camera', 'Camera and movement (optional)'], ['lighting', 'Motivated light (optional)'], ['sound', 'Diegetic sound (optional)']] as const).map(([key, label]) => <div key={key}>
+      <label className="block text-sm font-medium" htmlFor={`seedance-${key}`}>{label}</label>
+      <input id={`seedance-${key}`} className="w-full border p-2" value={values[key]} onChange={(e) => update(key, e.target.value)} />
+    </div>)}
+    <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={compile}>Compile prompt</button>
+    <p className="text-sm">{status}</p>
+    {result && <textarea className="w-full border p-2" rows={8} value={result} readOnly aria-label="Compiled Seedance prompt" />}
+  </section>;
 }

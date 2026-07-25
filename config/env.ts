@@ -23,9 +23,17 @@ export const env = {
   // RunPod price used only for a ledger cost estimate; default ~ a mid-tier 24GB card.
   runpodApiKey: () => process.env.RUNPOD_API_KEY,
   runpodImageEndpointId: () => process.env.RUNPOD_IMAGE_ENDPOINT_ID,
+  // P4 Stage C. This endpoint is intentionally separate from the ComfyUI image endpoint because
+  // FaceFusion needs a purpose-built worker contract (see lib/providers/runpod-face.ts).
+  runpodFaceEndpointId: () => process.env.RUNPOD_FACE_ENDPOINT_ID,
   runpodRatePerSecond: () => Number(process.env.RUNPOD_RATE_PER_SECOND ?? '0.0004'),
 
   // Hugging Face Inference (managed image fallback). Token gates the path; model is overridable.
   hfToken: () => process.env.HF_TOKEN,
   hfImageModel: () => process.env.HF_IMAGE_MODEL ?? 'black-forest-labs/FLUX.1-schnell',
+
+  // Deployment adapters. Kept optional so a fresh local checkout needs no cloud account.
+  storageMode: () => process.env.OMNIX_STORAGE_MODE ?? 'local',
+  dbMode: () => process.env.OMNIX_DB_MODE ?? 'local',
+  workerSigningSecret: () => process.env.OMNIX_WORKER_SIGNING_SECRET,
 };

@@ -76,7 +76,9 @@ Full detail: [`refdocs/OmniX-PRD.md`](refdocs/OmniX-PRD.md).
 
 ## 🚀 Getting Started
 
-> ⚠️ Pre-implementation. The app is not scaffolded yet — this section documents the intended setup. See [`refdocs/OmniX-PRD.md`](refdocs/OmniX-PRD.md) and the planning docs in [`refdocs/plans/`](refdocs/plans/).
+> The application is implemented. Remaining live-verification gates are paid-provider billing, a
+> deployed RunPod endpoint, and Docker for three newer PDF checks; see
+> [`refdocs/STATUS.md`](refdocs/STATUS.md) for the current checklist.
 
 ### Requirements
 - [Node.js](https://nodejs.org/) + [bun](https://bun.sh)
@@ -98,6 +100,10 @@ docker compose up -d        # Stirling PDF, etc.
 # 4. Run the app
 bun dev                     # http://localhost:3000
 ```
+
+Open `/dashboard` to review the local job ledger, estimated spend, provider-chain configuration, and
+download outputs recorded in the workspace. The dashboard never exposes API-key values and downloads
+only files attached to a recorded OmniX job.
 
 ---
 
