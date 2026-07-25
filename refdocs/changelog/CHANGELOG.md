@@ -13,6 +13,29 @@ Entry format:
 
 ---
 
+### 2026-07-25 — Dedicated tool pages, all-module gallery, drag-and-drop (all 4 modules)
+- **Changed:** Restructured every module's tool surface from `?tool=` query-param branching in one
+  big page (`app/pdf/page.tsx` alone was 772 lines for 27 tools) into 43 dedicated routes
+  (`/pdf/merge`, `/video/trim`, `/image/generate`, `/face/swap-photo`, etc.), each a thin
+  `ToolPageShell` + a section component pulled out of the old inline conditionals into
+  `components/<module>/*.tsx`. Added a single `lib/tools/` registry (per-module tool lists + `ALL_TOOLS`)
+  that now feeds the home grid (all 43 tools, was a hardcoded 10), each module's `ToolGallery` (now with
+  category filter chips, using CSS classes that existed in `globals.css` but were never wired up), and
+  a new nav dropdown (`NavDropdown`) per module. Added `Dropzone` (drag-and-drop upload, replacing every
+  bare `<input type="file">`) and two drag-to-reorder components: `ReorderableFileList` (multi-file
+  order — PDF Merge, PDF Image-to-PDF, Video Join Clips) and `PageThumbnailReorder` (drag pages within
+  one PDF, pdf.js-rendered thumbnails, PDF Reorder Pages only). Full design in
+  `refdocs/plans/2026-07-25-tool-pages-restructure.md` + its execution doc; ADR-026.
+- **Decided:** See ADR-026 — one URL per tool (no redirect shim from the old `?tool=` scheme), plain
+  HTML5 drag-and-drop with no new dependency, page-thumbnail reordering scoped to Reorder Pages only
+  (not every tool that takes a page range), video clips get no drag thumbnail (no frame-capture built).
+- **Deviations:** None from the approved plan.
+- **Known issues / next steps:** `bunx tsc --noEmit` clean throughout and after the full migration; a
+  production `bun run build` and a browser smoke pass (home grid, nav dropdowns, both drag-reorder
+  flows, one tool per module) were still pending at write time — do these before treating the pass as
+  fully verified. Video clip thumbnails and PDF-thumbnail drag-reorder for tools beyond Reorder Pages
+  are explicit scoping cuts, not gaps to silently fill later without a decision to do so.
+
 ### 2026-07-22 — PDF feature-parity implementation (all 4 phases, unverified — user-directed one-shot build)
 - **Changed:** Implemented every gap from `refdocs/plans/2026-07-22-pdf-feature-parity.md` in one pass,
   at the user's explicit request to build the whole plan without stopping for confirmation or writing

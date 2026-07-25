@@ -77,6 +77,14 @@ a real browser pass before it's trustworthy** — the ADR-025 version-drift risk
 `main` branch these fields were verified against) and the Phase D form-fill wire-format details
 (`@RequestPart` byte[] binding) are the most likely places a live test finds something to fix.
 
+**UI architecture superseded (2026-07-25):** the single-page-with-`?tool=`-branching architecture
+described above (`app/pdf/page.tsx` exposing everything via inline panels) was restructured — see
+`refdocs/plans/2026-07-25-tool-pages-restructure.md` + ADR-026. All 27 PDF functions (plus Video's 10,
+Image's 3, Face's 3) now live at dedicated routes (`/pdf/merge`, `/pdf/reorder`, etc.); `FileOpSection`
+and friends moved to `components/pdf/*.tsx`; `app/pdf/page.tsx` is now just the gallery. Functionally
+equivalent — same endpoints, same live-verification gaps noted above — plus drag-and-drop upload
+everywhere and drag-to-reorder for Merge, Image-to-PDF, and Reorder Pages (page thumbnails).
+
 ### How to run the PDF Manager locally
 1. `docker compose up -d` (starts Stirling PDF on :8080 — first run pulls a large image, ~5 min)
 2. ensure `.env.local` has a real `ANTHROPIC_API_KEY` (copy from `.env.local.example`)

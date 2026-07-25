@@ -8,6 +8,34 @@
 
 ## Product & Scope
 
+### ADR-026 — Every tool gets its own URL; drag-and-drop uses plain HTML5 DnD, no new dependency
+**Decision:** All 43 tools across the 4 modules (27 PDF + 10 video + 3 image + 3 face) moved from
+`?tool=` query-param branching inside one big client page per module to a real dedicated route per
+tool (`/pdf/merge`, `/video/trim`, etc.), following iLovePDF's one-URL-per-tool pattern the user
+supplied as inspiration. `refdocs/plans/2026-07-25-tool-pages-restructure.md` +
+its execution doc have the full design: a shared `lib/tools/` registry feeds the home grid, each
+module's gallery, and the new nav dropdowns from one place; drag-and-drop upload (`Dropzone`) and
+drag-to-reorder (`ReorderableFileList` for multi-file order, `PageThumbnailReorder` for pages within
+one PDF) are both built on plain HTML5 Drag-and-Drop with Up/Down buttons as the accessible fallback
+— no dnd-kit/react-dnd or similar added.
+**Why:** The old `?tool=` scheme put 27 tools' worth of inline section components in a single
+772-line file (`app/pdf/page.tsx`) and made the home page's tool list a hand-maintained 10-item
+subset of the real 43-tool surface. Per-tool routes make each page small and mechanical, and a single
+tool registry (instead of 4 duplicated `XXX_TOOLS` arrays) is what makes the home grid, module
+galleries, and nav dropdowns stay in sync for free. Native HTML5 DnD covers everything actually
+needed (drop-to-upload, drag-to-reorder a short list/thumbnail grid) without adding a dependency —
+consistent with the project's default-to-cheapest/least-coupled posture (CLAUDE.md's "when blocked"
+guidance) applied to a build-time dependency, not just a runtime cost.
+**Rejected:** Preserving `?tool=` links via a redirect shim — nothing external depends on the old
+URLs (single-user local app) and the routes were unverified from the prior session anyway, so a
+compat shim would be pure overhead. A `dnd-kit`/`react-dnd` dependency for list reordering — the
+interaction is simple enough (short lists, single-list reordering, no cross-list drag) that the extra
+dependency and API surface wouldn't earn its cost. Extending page-thumbnail drag-reorder (pdf.js
+renders) to every PDF tool that takes a page range (Split, Crop) — only genuine reordering operations
+(Reorder Pages) get it; range/number fields stay simple text/number inputs. Video clip thumbnails in
+the multi-file reorder list — no frame-capture was built, so Join Clips shows draggable rows with a
+generic icon instead of a real thumbnail; flagged as a scoping cut, not an oversight.
+
 ### ADR-025 — PDF feature-parity gaps closed as thin Stirling wrappers; Compare PDF and Forms deferred as real UI work
 **Decision:** A direct feature audit against iLovePDF's toolset (triggered by `Design/OmniX Mockup.html`)
 surfaced 11 real PDF capability gaps never deliberately scoped or deferred (unlike batch pipelines).

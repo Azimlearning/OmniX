@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { Dropzone } from '@/components/tools/Dropzone';
 
 // No Stirling endpoint exists for this (confirmed against source — Stirling's own newer frontend
 // does this client-side too, not via a REST call), so this is a self-contained browser feature:
@@ -137,23 +138,19 @@ export default function ComparePdf() {
       </p>
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label htmlFor="compare-a" className="block text-sm font-medium">
-            Document A
-          </label>
-          <input id="compare-a" type="file" accept="application/pdf" onChange={(e) => setFileA(e.target.files?.[0] ?? null)} />
+          <label className="block text-sm font-medium">Document A</label>
+          <Dropzone accept="application/pdf" onFilesSelected={(files) => setFileA(files[0] ?? null)}>
+            {fileA && <p className="text-xs text-gray-500">Selected: {fileA.name}</p>}
+          </Dropzone>
         </div>
         <div>
-          <label htmlFor="compare-b" className="block text-sm font-medium">
-            Document B
-          </label>
-          <input id="compare-b" type="file" accept="application/pdf" onChange={(e) => setFileB(e.target.files?.[0] ?? null)} />
+          <label className="block text-sm font-medium">Document B</label>
+          <Dropzone accept="application/pdf" onFilesSelected={(files) => setFileB(files[0] ?? null)}>
+            {fileB && <p className="text-xs text-gray-500">Selected: {fileB.name}</p>}
+          </Dropzone>
         </div>
       </div>
-      <button
-        className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed"
-        onClick={handleCompare}
-        disabled={isBusy}
-      >
+      <button onClick={handleCompare} disabled={isBusy}>
         {isBusy ? 'Working…' : 'Compare'}
       </button>
       <p>{status}</p>
