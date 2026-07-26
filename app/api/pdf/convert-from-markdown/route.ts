@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createStirlingClient } from '@/lib/stirling/client';
-import { env } from '@/config/env';
+import { markdownToPdf } from '@/lib/boas-pdf';
 import { handleBatchConversion, parseUploadForm, replaceExtension } from '@/lib/pdf/route-helpers';
 
 export async function POST(req: NextRequest) {
@@ -13,12 +12,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
-
   return handleBatchConversion(formData, {
     jobType: 'convert-from-markdown',
     outputContentType: 'application/pdf',
     outputName: (name) => replaceExtension(name, 'pdf'),
-    convertOne: (file) => stirling.markdownToPdf(file),
+    convertOne: (file) => markdownToPdf(file),
   });
 }

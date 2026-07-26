@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createStirlingClient } from '@/lib/stirling/client';
-import { env } from '@/config/env';
+import { unavailable } from '@/lib/boas-pdf';
 import { handleBatchConversion, parseUploadForm } from '@/lib/pdf/route-helpers';
 
 export async function POST(req: NextRequest) {
@@ -12,12 +11,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Provide a password' }, { status: 400 });
   }
 
-  const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
-
   return handleBatchConversion(formData, {
     jobType: 'protect',
     outputContentType: 'application/pdf',
     outputName: (name) => name,
-    convertOne: (file) => stirling.addPassword(file, { password }),
+    convertOne: () => unavailable('password protection'),
   });
 }

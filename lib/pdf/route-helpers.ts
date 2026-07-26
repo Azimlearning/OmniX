@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { createJob, updateJobStatus } from '@/lib/db/jobs';
 import { assetStore } from '@/lib/storage';
-import type { StirlingFile } from '@/lib/stirling/client';
+import type { BoasPdfFile } from '@/lib/boas-pdf';
+import { BoasCapabilityError } from '@/lib/boas-pdf';
 
 const MAX_BATCH_FILES = 20;
 
@@ -39,11 +40,11 @@ interface BatchConversionOptions {
   outputContentType: string;
   /** Rewrite an input filename ("report.pdf") into the output filename ("report.docx"). */
   outputName: (inputName: string) => string;
-  convertOne: (file: StirlingFile) => Promise<Buffer>;
+  convertOne: (file: BoasPdfFile) => Promise<Buffer>;
   maxFiles?: number;
 }
 
-// Shared body for every Stirling-backed "convert each uploaded file independently" route (word,
+// Shared body for every Boas-backed "convert each uploaded file independently" route (word,
 // PowerPoint, Excel, Markdown, OCR, compress, rotate, watermark, ...). Multiple files run through
 // convertOne one at a time and are zipped together; a single file is stored as-is. Output always
 // goes through assetStore() (Blob in production, local disk in dev) so the result is downloadable
@@ -87,12 +88,12 @@ export async function handleBatchConversion(formData: FormData, opts: BatchConve
       await store.put({ key, data: zipped, contentType, access: 'private' });
     }
 
-    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'stirling-pdf' });
+    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'boas-pdf' });
     return NextResponse.json({ job: done });
   } catch (err) {
     const failed = updateJobStatus(db, job.id, 'failed', {
       error: err instanceof Error ? err.message : String(err),
     });
-    return NextResponse.json({ job: failed }, { status: 502 });
+    return NextResponse.json({ job: failed }, { status: err instanceof BoasCapabilityError ? 501 : 502 });
   }
 }

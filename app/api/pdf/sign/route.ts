@@ -1,20 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { createJob, updateJobStatus } from '@/lib/db/jobs';
-import { createStirlingClient, type CertSignOptions, type StirlingFile } from '@/lib/stirling/client';
-import { assetStore } from '@/lib/storage';
-import { env } from '@/config/env';
+import { unavailable } from '@/lib/boas-pdf';
 
 const CERT_TYPES = ['PEM', 'PKCS12', 'PFX', 'JKS', 'SERVER'] as const;
 
-async function toStirlingFile(file: File): Promise<StirlingFile> {
-  return { name: file.name, buffer: Buffer.from(await file.arrayBuffer()), mimeType: file.type };
-}
-
-// Digital certificate signing (Stirling's cert-sign) — there's no separate "visual stamp" signer.
-// certType picks which credential file(s) are required: PEM needs privateKeyFile+certFile, PKCS12/PFX
-// need p12File, JKS needs jksFile, SERVER uses a server-side keystore (depends on an optional Stirling
-// feature that may not be configured in this deployment — a clean 502 if so, not a crash).
+// Digital certificate signing is a Boas module under active implementation.
 export async function POST(req: NextRequest) {
   let formData: FormData;
   try {
@@ -32,7 +23,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const password = (formData.get('password') as string | null) ?? undefined;
   const privateKeyFile = formData.get('privateKeyFile') as File | null;
   const certFile = formData.get('certFile') as File | null;
   const p12File = formData.get('p12File') as File | null;
@@ -51,22 +41,7 @@ export async function POST(req: NextRequest) {
   const job = createJob(db, { module: 'pdf', type: 'sign' });
   try {
     updateJobStatus(db, job.id, 'running');
-    const opts: CertSignOptions = {
-      certType: certType as CertSignOptions['certType'],
-      password,
-      privateKeyFile: privateKeyFile ? await toStirlingFile(privateKeyFile) : undefined,
-      certFile: certFile ? await toStirlingFile(certFile) : undefined,
-      p12File: p12File ? await toStirlingFile(p12File) : undefined,
-      jksFile: jksFile ? await toStirlingFile(jksFile) : undefined,
-    };
-    const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
-    const signed = await stirling.certSign(await toStirlingFile(file), opts);
-
-    const key = `pdf/sign/${job.id}/${file.name}`;
-    await assetStore().put({ key, data: signed, contentType: 'application/pdf', access: 'private' });
-
-    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'stirling-pdf' });
-    return NextResponse.json({ job: done });
+    await unavailable('certificate signing');
   } catch (err) {
     const failed = updateJobStatus(db, job.id, 'failed', {
       error: err instanceof Error ? err.message : String(err),

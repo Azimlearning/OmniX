@@ -10,7 +10,6 @@ export const env = {
   geminiApiKey: () => required('GEMINI_API_KEY'),
   openaiApiKey: () => required('OPENAI_API_KEY'),
   falKey: () => required('FAL_KEY'),
-  stirlingBaseUrl: () => process.env.STIRLING_PDF_URL ?? 'http://localhost:8080',
   // Optional explicit path to the ffmpeg binary; undefined → fluent-ffmpeg resolves it from PATH.
   ffmpegPath: () => process.env.FFMPEG_PATH,
   // Where this Next.js instance is reachable from itself — Playwright (lib/motionforge/renderer.ts)

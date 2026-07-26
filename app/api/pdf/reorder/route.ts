@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { createJob, updateJobStatus } from '@/lib/db/jobs';
-import { createStirlingClient } from '@/lib/stirling/client';
+import { reorder } from '@/lib/boas-pdf';
 import { assetStore } from '@/lib/storage';
-import { env } from '@/config/env';
 
 export async function POST(req: NextRequest) {
   let formData: FormData;
@@ -26,13 +25,14 @@ export async function POST(req: NextRequest) {
   try {
     updateJobStatus(db, job.id, 'running');
     const buffer = Buffer.from(await file.arrayBuffer());
-    const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
-    const reordered = await stirling.rearrangePages({ name: file.name, buffer }, pageNumbers);
+    const order = pageNumbers.split(',').map((page) => Number(page.trim()));
+    if (order.some((page) => !Number.isInteger(page))) throw new Error('Page order must be comma-separated page numbers');
+    const reordered = await reorder({ name: file.name, buffer }, order);
 
     const key = `pdf/reorder/${job.id}/${file.name}`;
     await assetStore().put({ key, data: reordered, contentType: 'application/pdf', access: 'private' });
 
-    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'stirling-pdf' });
+    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'boas-pdf' });
     return NextResponse.json({ job: done });
   } catch (err) {
     const failed = updateJobStatus(db, job.id, 'failed', {

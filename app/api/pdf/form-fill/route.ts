@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { createJob, updateJobStatus } from '@/lib/db/jobs';
-import { createStirlingClient } from '@/lib/stirling/client';
+import { fillForm } from '@/lib/boas-pdf';
 import { assetStore } from '@/lib/storage';
-import { env } from '@/config/env';
 
 export async function POST(req: NextRequest) {
   let formData: FormData;
@@ -34,13 +33,12 @@ export async function POST(req: NextRequest) {
   try {
     updateJobStatus(db, job.id, 'running');
     const buffer = Buffer.from(await file.arrayBuffer());
-    const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
-    const filled = await stirling.fillForm({ name: file.name, buffer }, values, flatten);
+    const filled = await fillForm({ name: file.name, buffer }, values, flatten);
 
     const key = `pdf/form-fill/${job.id}/${file.name}`;
     await assetStore().put({ key, data: filled, contentType: 'application/pdf', access: 'private' });
 
-    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'stirling-pdf' });
+    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'boas-pdf' });
     return NextResponse.json({ job: done });
   } catch (err) {
     const failed = updateJobStatus(db, job.id, 'failed', {

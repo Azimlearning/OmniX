@@ -9,7 +9,7 @@
 
 | Module | Replaces | Engine(s) |
 |---|---|---|
-| 📄 **PDF Manager** | iLovePDF, Acrobat, Smallpdf | Stirling PDF (local) + Claude (AI) |
+| 📄 **PDF Manager** | iLovePDF, Acrobat, Smallpdf | Boas-PDF (native) + Claude (AI) |
 | 🎬 **Video Editor** | CapCut, Premiere, Clipchamp | OpenCut + FFmpeg (local) + Whisper/Higgsfield/fal.ai (cloud) |
 | 🖼️ **Image Editor** | Photoshop, Canva, Firefly | Konva canvas (local) + Nano Banana/gpt-image (cloud) |
 | 🙂 **Face / AI** | FaceApp, Reface, Parallel.Live | fal.ai swap (cloud) + MediaPipe/Jeeliz AR (browser) |
@@ -27,7 +27,7 @@ OmniX would not exist without these. Each is integrated in one of four ways:
 
 | Project | Stars | License | Role in OmniX | Mode |
 |---|---|---|---|---|
-| [Stirling-PDF](https://github.com/Stirling-Tools/Stirling-PDF) | ⭐76k | MIT | PDF engine (60+ tools, REST API) | 🐳 Run as Service |
+| Boas-PDF | — | Internal | Native OmniX PDF engine | 🔧 Embedded |
 | [OpenCut](https://github.com/OpenCut-app/OpenCut) | ⭐55.9k | MIT | Video timeline editor UI (`classic` branch) | 🔧 Forked / Embedded |
 | [FFmpeg](https://github.com/FFmpeg/FFmpeg) | ⭐48k | LGPL/GPL | Video cut / encode / transcode | 🐳 Run as Service (binary) |
 | [MotionForge](https://github.com/codedbytahir/motionforge) | — | MIT | Programmatic video generation | 🔧 Forked / Embedded |
@@ -63,7 +63,7 @@ Run [`scripts/clone-sources.sh`](scripts/clone-sources.sh) to fetch these into `
 
 ```
 Next.js app (shell · module router · job queue · PROVIDER ROUTER)
-   ├── 🟢 Local:    Stirling PDF (Docker) · FFmpeg · SQLite · file store
+   ├── 🟢 Local:    Boas-PDF · FFmpeg · SQLite · file store
    ├── ☁️ Managed:  Claude · Nano Banana · gpt-image · Whisper · fal.ai · Higgsfield
    ├── 🖥️ Browser:  MediaPipe · JeelizFaceFilter (WASM/WebGL AR)
    └── ⚡ Cloud-GPU: RunPod → ComfyUI/Flux · Wan · FaceFusion (unrestricted, pay-per-hour)
@@ -82,7 +82,6 @@ Full detail: [`refdocs/OmniX-PRD.md`](refdocs/OmniX-PRD.md).
 
 ### Requirements
 - [Node.js](https://nodejs.org/) + [bun](https://bun.sh)
-- [Docker](https://www.docker.com/) (for Stirling PDF)
 - [FFmpeg](https://ffmpeg.org/download.html) on your PATH
 - API keys (pay-per-use): OpenAI, Anthropic, Google Gemini, fal.ai, Higgsfield, OpenRouter, RunPod — add to `.env.local`
 
@@ -94,10 +93,7 @@ bash scripts/clone-sources.sh
 # 2. Install deps
 bun install
 
-# 3. Start local backend services
-docker compose up -d        # Stirling PDF, etc.
-
-# 4. Run the app
+# 3. Run the app
 bun dev                     # http://localhost:3000
 ```
 

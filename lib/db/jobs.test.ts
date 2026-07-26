@@ -37,10 +37,10 @@ describe('updateJobStatus', () => {
   test('moves a job to done and sets output_path + provider', () => {
     const db = freshDb();
     const job = createJob(db, { module: 'pdf', type: 'merge' });
-    const updated = updateJobStatus(db, job.id, 'done', { output_path: '/tmp/out.pdf', provider: 'stirling-pdf' });
+    const updated = updateJobStatus(db, job.id, 'done', { output_path: '/tmp/out.pdf', provider: 'boas-pdf' });
     expect(updated.status).toBe('done');
     expect(updated.output_path).toBe('/tmp/out.pdf');
-    expect(updated.provider).toBe('stirling-pdf');
+    expect(updated.provider).toBe('boas-pdf');
   });
 
   test('moves a job to failed and sets error, leaving output_path untouched', () => {

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createStirlingClient } from '@/lib/stirling/client';
-import { env } from '@/config/env';
+import { addPageNumbers } from '@/lib/boas-pdf';
 import { handleBatchConversion, parseUploadForm } from '@/lib/pdf/route-helpers';
 
 export async function POST(req: NextRequest) {
@@ -15,12 +14,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'position must be an integer 1-9' }, { status: 400 });
   }
 
-  const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
-
   return handleBatchConversion(formData, {
     jobType: 'page-numbers',
     outputContentType: 'application/pdf',
     outputName: (name) => name,
-    convertOne: (file) => stirling.addPageNumbers(file, { position, startingNumber }),
+    convertOne: (file) => addPageNumbers(file, startingNumber ?? 1),
   });
 }

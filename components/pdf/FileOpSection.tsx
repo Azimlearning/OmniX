@@ -140,9 +140,27 @@ export function FileOpSection({
         setStatus('Batch ready — file downloaded.');
         return;
       }
-      const data = await res.json();
+      // A proxy, deployment error page, or a stale dev server can return HTML here. Do not turn
+      // that into the unhelpful "Unexpected token '<'" network error shown to the user.
+      const responseText = await res.text();
+      type JobResponse = { job?: { id?: string; output_path?: string; error?: string }; error?: string };
+      let data: JobResponse = {};
+      try {
+        data = JSON.parse(responseText) as JobResponse;
+      } catch {
+        const contentType = res.headers.get('content-type') ?? 'unknown content type';
+        setStatus(
+          `Failed: the server returned ${res.status} ${res.statusText || ''} (${contentType}) instead of a JSON API response. ` +
+            'Restart OmniX and check the server log.',
+        );
+        return;
+      }
       if (!res.ok) {
-        setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
+        setStatus(`Failed: ${data.job?.error ?? data.error ?? 'unknown error'}`);
+        return;
+      }
+      if (!data.job?.id || !data.job.output_path) {
+        setStatus('Failed: the server completed without a downloadable result.');
         return;
       }
       setStatus('Batch ready.');

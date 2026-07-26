@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { createJob, updateJobStatus } from '@/lib/db/jobs';
-import { createStirlingClient } from '@/lib/stirling/client';
+import { split } from '@/lib/boas-pdf';
 import { assetStore } from '@/lib/storage';
-import { env } from '@/config/env';
 
 export async function POST(req: NextRequest) {
   let formData: FormData;
@@ -26,14 +25,15 @@ export async function POST(req: NextRequest) {
   try {
     updateJobStatus(db, job.id, 'running');
     const buffer = Buffer.from(await file.arrayBuffer());
-    const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
-    const split = await stirling.splitPages({ name: file.name, buffer }, pageNumbers);
+    const pages = pageNumbers.split(',').map((page) => Number(page.trim()));
+    if (pages.some((page) => !Number.isInteger(page))) throw new Error('Split pages must be comma-separated page numbers');
+    const splitOutput = await split({ name: file.name, buffer }, pages);
 
-    // Stirling's split-pages endpoint returns multiple files (one per split point) zipped together — unlike every other operation here, which returns a single PDF.
+    // Split returns multiple files (one per split point) in a ZIP, unlike the single-PDF operations.
     const key = `pdf/split/${job.id}/split.zip`;
-    await assetStore().put({ key, data: split, contentType: 'application/zip', access: 'private' });
+    await assetStore().put({ key, data: splitOutput, contentType: 'application/zip', access: 'private' });
 
-    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'stirling-pdf' });
+    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'boas-pdf' });
     return NextResponse.json({ job: done });
   } catch (err) {
     const failed = updateJobStatus(db, job.id, 'failed', {

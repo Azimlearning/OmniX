@@ -19,21 +19,3 @@ describe('env.anthropicApiKey', () => {
     expect(env.anthropicApiKey()).toBe('sk-test-123');
   });
 });
-
-describe('env.stirlingBaseUrl', () => {
-  const original = process.env.STIRLING_PDF_URL;
-  afterEach(() => {
-    if (original === undefined) delete process.env.STIRLING_PDF_URL;
-    else process.env.STIRLING_PDF_URL = original;
-  });
-
-  test('defaults to http://localhost:8080 when unset', () => {
-    delete process.env.STIRLING_PDF_URL;
-    expect(env.stirlingBaseUrl()).toBe('http://localhost:8080');
-  });
-
-  test('uses STIRLING_PDF_URL when set', () => {
-    process.env.STIRLING_PDF_URL = 'http://example.com';
-    expect(env.stirlingBaseUrl()).toBe('http://example.com');
-  });
-});

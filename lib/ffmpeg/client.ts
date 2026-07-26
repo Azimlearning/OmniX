@@ -1,6 +1,6 @@
 // Thin FFmpeg wrapper. Each method builds a structured FfmpegJob and hands it to an injected `run`,
 // so the *argument construction* (the part with real cross-platform gotchas) is unit-testable with a
-// fake run — same DI pattern as lib/stirling/client.ts / lib/providers/*. The real defaultRun maps an
+// fake run — same DI pattern as the provider clients. The real defaultRun maps an
 // FfmpegJob onto fluent-ffmpeg and wires its progress/end/error events.
 import ffmpeg from 'fluent-ffmpeg';
 import { join } from 'path';

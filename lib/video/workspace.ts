@@ -1,5 +1,5 @@
 // Shared filesystem helpers for the video routes. FFmpeg reads/writes real files (unlike the PDF
-// lane, which streams buffers to Stirling over HTTP), so uploads must be staged to disk first.
+// lane), so uploads must be staged to disk first.
 import { join } from 'path';
 import { mkdir, writeFile, rm } from 'fs/promises';
 import { homedir } from 'os';
