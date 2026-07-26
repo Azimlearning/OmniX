@@ -12,6 +12,7 @@ interface FieldConfig {
   placeholder?: string;
   defaultValue?: string;
   hint?: string;
+  required?: boolean;
 }
 
 // pdf.js touches `window`/canvas only once this actually runs (a drag/drop event, always
@@ -78,7 +79,7 @@ export function FileOpSection({
       return;
     }
     for (const f of fields) {
-      if (f.type !== 'checkbox' && !fieldValues[f.name]?.trim()) {
+      if (f.type !== 'checkbox' && f.required !== false && !fieldValues[f.name]?.trim()) {
         setStatus(`Fill in: ${f.label}`);
         return;
       }
@@ -251,7 +252,7 @@ export function FileOpSection({
       {jobId && (
         <a
           href={`/api/workspace/download?jobId=${jobId}`}
-          className="inline-block bg-black px-4 py-2 text-sm font-medium text-white"
+          className="result-link"
         >
           Download result
         </a>

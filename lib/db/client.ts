@@ -6,7 +6,9 @@ import { homedir } from 'os';
 
 const moduleDir = dirname(fileURLToPath(import.meta.url));
 
-const DB_PATH = process.env.OMNIX_DB_PATH ?? join(homedir(), 'OmniX', 'omnix.db');
+// Vercel's deployment filesystem is read-only; /tmp keeps the local-mode fallback runnable.
+const defaultDbPath = process.env.VERCEL === '1' ? '/tmp/omnix/omnix.db' : join(homedir(), 'OmniX', 'omnix.db');
+const DB_PATH = process.env.OMNIX_DB_PATH ?? defaultDbPath;
 mkdirSync(dirname(DB_PATH), { recursive: true });
 
 export const db = new Database(DB_PATH);

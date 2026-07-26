@@ -1,0 +1,6 @@
+vendor/
+node_modules/
+.next/
+ditto.site/
+scaffold-tmp/
+*.log

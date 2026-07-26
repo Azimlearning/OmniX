@@ -55,7 +55,12 @@ export function ToolGallery({
       )}
       <section className="tool-grid" aria-label={`${title} tools`}>
         {visibleTools.map((tool) => (
-          <Link key={tool.id} href={tool.href ?? `${basePath}/${tool.id}`} className="tool-card">
+          <Link
+            key={tool.id}
+            href={tool.href ?? `${basePath}/${tool.id}`}
+            className="tool-card"
+            style={{ '--card-accent': accent.fill } as React.CSSProperties}
+          >
             <span className="tool-icon" style={{ background: accent.fill, color: accent.text }}>
               <CafeIcon name={tool.icon} />
             </span>

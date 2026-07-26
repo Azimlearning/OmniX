@@ -9,7 +9,12 @@ export function ToolGrid({ tools = ALL_TOOLS }: { tools?: ModuleTool[] }) {
       {tools.map((tool) => {
         const accent = MODULE_ACCENT[tool.module];
         return (
-          <Link key={`${tool.module}-${tool.id}`} href={toolHref(tool)} className="tool-card">
+          <Link
+            key={`${tool.module}-${tool.id}`}
+            href={toolHref(tool)}
+            className="tool-card"
+            style={{ '--card-accent': accent.fill } as React.CSSProperties}
+          >
             <span className="tool-icon" style={{ background: accent.fill, color: accent.text }}>
               <CafeIcon name={tool.icon} />
             </span>

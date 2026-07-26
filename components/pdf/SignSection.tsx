@@ -141,7 +141,7 @@ export function SignSection() {
       {jobId && (
         <a
           href={`/api/workspace/download?jobId=${jobId}`}
-          className="inline-block bg-black px-4 py-2 text-sm font-medium text-white"
+          className="result-link"
         >
           Download result
         </a>

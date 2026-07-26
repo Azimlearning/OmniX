@@ -13,10 +13,10 @@ export default function PdfToPowerPointPage() {
             name: 'ocr',
             label: 'Run OCR first',
             type: 'checkbox',
-            hint: 'for scanned/image-only PDFs — adds a text layer before converting',
+            hint: 'for scanned/image-only PDFs; Boas OCR support is being added',
           },
         ]}
-        outputHint="Output is a .pptx file (a .zip of .pptx files if you select more than one PDF). LibreOffice-backed — larger files may take a while."
+        outputHint="Output is a .pptx file (a .zip of .pptx files if you select more than one PDF). Boas-PDF extracts document text into an editable slide."
       />
     </ToolPageShell>
   );

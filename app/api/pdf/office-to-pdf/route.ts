@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { unavailable } from '@/lib/boas-pdf';
+import { officeToPdf } from '@/lib/boas-pdf';
 import { handleBatchConversion, parseUploadForm, replaceExtension } from '@/lib/pdf/route-helpers';
 
 // Keep the original filename so Boas can select the correct Office parser.
@@ -11,6 +11,6 @@ export async function POST(req: NextRequest) {
     jobType: 'office-to-pdf',
     outputContentType: 'application/pdf',
     outputName: (name) => replaceExtension(name, 'pdf'),
-    convertOne: () => unavailable('Office to PDF'),
+    convertOne: officeToPdf,
   });
 }

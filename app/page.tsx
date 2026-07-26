@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ToolGrid } from '@/components/home/ToolGrid';
 import { Reveal } from '@/components/shell/Reveal';
 import { TOOLS_BY_MODULE } from '@/lib/tools';
-import { MODULE_COUNTER, type ModuleId } from '@/lib/tools/types';
+import { MODULE_ACCENT, MODULE_COUNTER, type ModuleId } from '@/lib/tools/types';
 
 const MODULE_ORDER: ModuleId[] = ['pdf', 'video', 'image', 'face'];
 
@@ -24,31 +24,47 @@ const CHAPTER_INTRO: Record<ModuleId, string> = {
 // counter's own page. Image/Face show everything they have; there's nothing left to link out to.
 const CHAPTER_LIMIT: Partial<Record<ModuleId, number>> = { pdf: 6, video: 6 };
 
+// Each chapter carries its own full-bleed background — a different band, not one flat page — so
+// the flagship (PDF) reads loudest and the other three stay quieter, per
+// Design/omnix-cafe/01-identity.md.
+const CHAPTER_BAND: Record<ModuleId, string> = {
+  pdf: '',
+  video: 'bg-tint-ember',
+  image: 'bg-tint-steel',
+  face: 'bg-tint-plum',
+};
+
 export default function Home() {
-  return <main className="home-page">
-    <div className="home-ledger">
-      <span>PRIVATE WORKSPACE · LIVE SPEND IN DASHBOARD</span>
-      <span className="budget-bar" aria-label="Personal workspace budget indicator"><span style={{ width: '18%' }} /></span>
-    </div>
+  return <main>
+    <section className="home-band bg-tint-acid">
+      <Reveal className="home-band-inner">
+        <p className="home-kicker">OmniX — four counters, one house</p>
+        <h1 className="home-title">What are we making?</h1>
 
-    <p className="home-kicker">OmniX — four counters, one house</p>
-    <h1 className="home-title">What are we making?</h1>
-
-    <div className="home-counters" role="list" aria-label="The four counters">
-      {MODULE_ORDER.map((module) => {
-        const counter = MODULE_COUNTER[module];
-        return (
-          <Link className="home-counter" role="listitem" key={module} href={`/${module}`}>
-            <span className="home-counter-num">{counter.number} / 04</span>
-            <span className="home-counter-name">{counter.name}</span>
-            <span className="home-counter-tag-stack">
-              <span className="home-counter-tag">{COUNTER_TAGS[module]}</span>
-              <span className="home-counter-cta">Enter the counter →</span>
-            </span>
-          </Link>
-        );
-      })}
-    </div>
+        <div className="home-counters" role="list" aria-label="The four counters">
+          {MODULE_ORDER.map((module) => {
+            const counter = MODULE_COUNTER[module];
+            const accent = MODULE_ACCENT[module];
+            return (
+              <Link
+                className="home-counter"
+                role="listitem"
+                key={module}
+                href={`/${module}`}
+                style={{ '--card-accent': accent.fill } as React.CSSProperties}
+              >
+                <span className="home-counter-num">{counter.number} / 04</span>
+                <span className="home-counter-name">{counter.name}</span>
+                <span className="home-counter-tag-stack">
+                  <span className="home-counter-tag">{COUNTER_TAGS[module]}</span>
+                  <span className="home-counter-cta">Enter the counter →</span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </Reveal>
+    </section>
 
     {MODULE_ORDER.map((module) => {
       const counter = MODULE_COUNTER[module];
@@ -57,17 +73,21 @@ export default function Home() {
       const shown = limit ? allTools.slice(0, limit) : allTools;
       const hasMore = shown.length < allTools.length;
       return (
-        <Reveal className="home-chapter" key={module}>
-          <div className="home-chapter-head">
-            <div>
-              <p className="module-kicker" style={{ marginBottom: 4 }}>Counter {counter.number}</p>
-              <h2>{counter.name}</h2>
-            </div>
-            {hasMore && <Link className="home-chapter-link" href={`/${module}`}>View full menu →</Link>}
+        <section className={`home-band ${CHAPTER_BAND[module]}`} key={module}>
+          <div className="home-band-inner">
+            <Reveal className="home-chapter">
+              <div className="home-chapter-head">
+                <div>
+                  <p className="module-kicker" style={{ marginBottom: 4 }}>Counter {counter.number}</p>
+                  <h2>{counter.name}</h2>
+                </div>
+                {hasMore && <Link className="home-chapter-link" href={`/${module}`}>View full menu →</Link>}
+              </div>
+              <p className="gallery-intro" style={{ marginTop: 0, marginBottom: 16 }}>{CHAPTER_INTRO[module]}</p>
+              <ToolGrid tools={shown} />
+            </Reveal>
           </div>
-          <p className="gallery-intro" style={{ marginTop: 0, marginBottom: 16 }}>{CHAPTER_INTRO[module]}</p>
-          <ToolGrid tools={shown} />
-        </Reveal>
+        </section>
       );
     })}
   </main>;

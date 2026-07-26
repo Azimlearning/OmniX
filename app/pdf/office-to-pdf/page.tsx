@@ -7,9 +7,9 @@ export default function OfficeToPdfPage() {
       <FileOpSection
         title="Office to PDF"
         endpoint="/api/pdf/office-to-pdf"
-        accept=".doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt"
+        accept=".docx,.xlsx,.pptx,.rtf,.txt"
         multiple
-        outputHint="Converts Word, Excel, PowerPoint, or other office documents to PDF via LibreOffice (a .zip of PDFs if you select more than one file)."
+        outputHint="Boas extracts readable text from .docx, .xlsx, .pptx, .rtf, or .txt and renders it as a PDF. Select more than one file for a .zip."
       />
     </ToolPageShell>
   );

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { unavailable } from '@/lib/boas-pdf';
+import { redactText } from '@/lib/boas-pdf';
 import { handleBatchConversion, parseUploadForm } from '@/lib/pdf/route-helpers';
 
 export async function POST(req: NextRequest) {
@@ -15,6 +15,6 @@ export async function POST(req: NextRequest) {
     jobType: 'redact',
     outputContentType: 'application/pdf',
     outputName: (name) => name,
-    convertOne: () => unavailable('text redaction'),
+    convertOne: (file) => redactText(file, listOfText.split(',')),
   });
 }

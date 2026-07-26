@@ -12,5 +12,7 @@ export { createLocalAssetStore } from './local';
 // is explicit and fails at first use if BLOB_READ_WRITE_TOKEN/OIDC has not been configured.
 export function assetStore(): AssetStore {
   if (process.env.OMNIX_STORAGE_MODE === 'blob') return createBlobAssetStore(process.env.BLOB_READ_WRITE_TOKEN);
-  return createLocalAssetStore(process.env.OMNIX_WORKSPACE_DIR ?? join(homedir(), 'OmniX', 'workspace'));
+  // Vercel's deployment filesystem is read-only; /tmp is the only writable local fallback.
+  const defaultWorkspace = process.env.VERCEL === '1' ? '/tmp/omnix/workspace' : join(homedir(), 'OmniX', 'workspace');
+  return createLocalAssetStore(process.env.OMNIX_WORKSPACE_DIR ?? defaultWorkspace);
 }

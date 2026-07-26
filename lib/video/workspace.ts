@@ -5,7 +5,7 @@ import { mkdir, writeFile, rm } from 'fs/promises';
 import { homedir } from 'os';
 import { randomUUID } from 'crypto';
 
-const WORKSPACE = process.env.OMNIX_WORKSPACE_DIR ?? join(homedir(), 'OmniX', 'workspace');
+const WORKSPACE = process.env.OMNIX_WORKSPACE_DIR ?? (process.env.VERCEL === '1' ? '/tmp/omnix/workspace' : join(homedir(), 'OmniX', 'workspace'));
 
 export const videoDir = () => join(WORKSPACE, 'video');
 export const videoTmpDir = () => join(videoDir(), 'tmp');
