@@ -9,6 +9,7 @@ export function ReorderPagesSection() {
   const [order, setOrder] = useState<number[]>([]);
   const [status, setStatus] = useState('');
   const [outputPath, setOutputPath] = useState('');
+  const [jobId, setJobId] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   function handleFileSelected(files: File[]) {
@@ -24,8 +25,9 @@ export function ReorderPagesSection() {
       return;
     }
     setIsLoading(true);
-    setStatus('Reordering…');
+    setStatus('Brewing…');
     setOutputPath('');
+    setJobId('');
     try {
       const formData = new FormData();
       formData.append('file', file);
@@ -36,8 +38,9 @@ export function ReorderPagesSection() {
         setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
         return;
       }
-      setStatus('Done.');
+      setStatus('Batch ready.');
       setOutputPath(data.job.output_path);
+      setJobId(data.job.id);
     } catch (err) {
       setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -52,10 +55,18 @@ export function ReorderPagesSection() {
       <Dropzone accept="application/pdf" disabled={isLoading} onFilesSelected={handleFileSelected} />
       {file && <PageThumbnailReorder file={file} order={order} onOrderChange={setOrder} disabled={isLoading} />}
       <button onClick={handleSubmit} disabled={isLoading || !file}>
-        {isLoading ? 'Reordering…' : 'Save new order'}
+        {isLoading ? 'Brewing…' : 'Brew'}
       </button>
       <p>{status}</p>
-      {outputPath && <p className="text-sm text-gray-500">Saved to: {outputPath}</p>}
+      {jobId && (
+        <a
+          href={`/api/workspace/download?jobId=${jobId}`}
+          className="inline-block bg-black px-4 py-2 text-sm font-medium text-white"
+        >
+          Download result
+        </a>
+      )}
+      {outputPath && <p className="text-xs text-gray-400">Saved: {outputPath}</p>}
     </section>
   );
 }

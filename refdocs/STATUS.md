@@ -20,6 +20,33 @@
 
 ---
 
+## Visual design — OmniX Cafe (2026-07-26)
+
+The brutalist iLovePDF×RawBlock visual system (archived at
+`Design/archives/omnix-DESIGN.md`) has been replaced app-wide with the
+"OmniX Cafe" editorial system (`Design/omnix-cafe/`, ADR-028). This was a
+copy/CSS/data ripple, not a functional change: `app/globals.css` was
+rewritten token-for-token (paper/ink/acid/ember/steel/plum/crema replacing
+the old black/white/module-hue palette) while every class name stayed
+stable, so no page.tsx needed structural changes. `lib/tools/*.ts` gained a
+`productName` field (the counter's own flavor name for each function — e.g.
+Compress → "Concentrate Shot") rendered as a small tag on tool cards;
+titles/descriptions stayed literal for findability. Module accents are now
+centralized in `lib/tools/types.ts` (`MODULE_ACCENT`, `MODULE_COUNTER`)
+instead of being duplicated across `ToolGrid.tsx`/`ToolGallery.tsx`. PDF's
+Order Button verb is now "Brew" across `FileOpSection`/`SignSection`/
+`FormFillSection`/`ReorderPagesSection`. `tsc --noEmit` and `bun run build`
+both pass clean. See `refdocs/plans/2026-07-26-omnix-cafe-redesign.md` and
+its execution doc for the full file list.
+
+**Not yet done:** a dedicated Consent Slip component redesign (Face module's
+consent gate keeps its existing implementation/copy, just inherits the new
+CSS tokens); Video/Image/Face don't yet have the same depth of bespoke
+per-counter component work PDF got, since their tool pages already shared
+`ToolGallery`/`ToolPageShell` and inherited the reskin "for free."
+
+---
+
 ## P1 — PDF Manager (current phase)
 
 **Functions (backend first):**
@@ -84,6 +111,8 @@ Image's 3, Face's 3) now live at dedicated routes (`/pdf/merge`, `/pdf/reorder`,
 and friends moved to `components/pdf/*.tsx`; `app/pdf/page.tsx` is now just the gallery. Functionally
 equivalent — same endpoints, same live-verification gaps noted above — plus drag-and-drop upload
 everywhere and drag-to-reorder for Merge, Image-to-PDF, and Reorder Pages (page thumbnails).
+
+**Production Stirling connectivity + Blob storage fixed, Cloud Run deploy blocked on GCP billing (2026-07-26):** a live production test found every Stirling-backed PDF tool (24 of 27) had never worked on `omnix-phi.vercel.app` — `STIRLING_PDF_URL` defaults to `localhost:8080` (unreachable from Vercel), and those routes wrote output to local disk instead of `assetStore()`, so even a successful conversion had no way back to the browser. All 24 routes now write through `assetStore()` (Blob in prod, local disk in dev, same as Merge already did); 19 of them share a new `lib/pdf/route-helpers.ts` batch helper and support multi-file upload (zipped when >1); PDF-to-Word/PowerPoint gained an "OCR first" toggle for scanned PDFs; every route's UI now shows a real download button instead of a raw path. See ADR-027, CHANGELOG 2026-07-26. `bunx tsc --noEmit` and `bun run build` are both clean. **What's still needed:** GCP billing is disabled on the `OmniX` project — Stirling PDF cannot be deployed to Cloud Run and `STIRLING_PDF_URL` cannot be set in Vercel prod until the user enables it (payment method entry, not CLI-automatable): https://console.cloud.google.com/billing/linkedaccount?project=gen-lang-client-0082139257. `OMNIX_STORAGE_MODE=blob`/`BLOB_READ_WRITE_TOKEN` were already live in Vercel production, so the storage-migration half of this fix is effective on next deploy regardless. No live Stirling conversion was run this session (Docker Desktop wasn't up locally).
 
 ### How to run the PDF Manager locally
 1. `docker compose up -d` (starts Stirling PDF on :8080 — first run pulls a large image, ~5 min)

@@ -1,0 +1,69 @@
+/*
+  OmniX Cafe — design tokens
+  Reference file for Design/omnix-cafe/. Not yet wired into app/globals.css —
+  see 05-implementation.md "Before the real build" before dropping this in.
+*/
+
+:root {
+  /* ground */
+  --paper: #F3F4EC;
+  --paper-dim: #E8EADC;
+  --ink: #0C0F0A;
+  --ink-muted: #3B4137;
+
+  /* counter accents — one per module, never reused as a status color */
+  --acid: #C3E62E;       /* 01 — PDF / The Matcha Bar */
+  --acid-deep: #7E9A17;
+  --ember: #C2603A;      /* 02 — Video / The Steam Press */
+  --ember-deep: #8A4326;
+  --steel: #7E9B8E;      /* 03 — Image / The Darkroom */
+  --steel-deep: #4C6259;
+  --plum: #9B7392;       /* 04 — Face / The Mask Counter */
+  --plum-deep: #6B4C66;
+
+  /* cross-module material, not a module accent */
+  --crema: #E8CB84;      /* order-ticket / receipt paper */
+  --crema-deep: #96793A;
+
+  /* hairlines */
+  --rule: rgba(12, 15, 10, 0.24);
+  --rule-dark: rgba(243, 244, 236, 0.24);
+
+  /* type */
+  --font-display: "Helvetica Neue", Arial, sans-serif; /* weight 900 + tight tracking + uppercase simulates condensed grotesk */
+  --font-meta: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, "Liberation Mono", monospace;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* breakpoints, for reference in comments/JS — not directly usable as CSS values */
+  --bp-tablet: 810px;
+  --bp-desktop: 1280px;
+}
+
+/* Fixed background -> text pairings. Never override color inside these
+   without re-checking contrast — see 02-system.md. */
+.bg-paper { background: var(--paper); color: var(--ink); }
+.bg-ink   { background: var(--ink);   color: var(--paper); }
+.bg-acid  { background: var(--acid);  color: var(--ink); }
+.bg-ember { background: var(--ember); color: var(--ink); }
+.bg-steel { background: var(--steel); color: var(--ink); }
+.bg-plum  { background: var(--plum);  color: var(--ink); }
+.bg-crema { background: var(--crema); color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

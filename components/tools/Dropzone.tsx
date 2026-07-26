@@ -4,7 +4,7 @@ import { useId, useRef, useState } from 'react';
 
 export function Dropzone({
   label = 'Select files',
-  hint = 'or drop files here',
+  hint = 'or drop the batch here',
   accept,
   multiple = false,
   disabled = false,

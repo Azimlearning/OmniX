@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { GalleryTool, ModuleId } from '@/lib/tools/types';
+import { MODULE_ACCENT, MODULE_COUNTER } from '@/lib/tools/types';
 
 export type { GalleryTool };
 
@@ -17,8 +18,8 @@ export function ToolGallery({
   description: string;
   tools: GalleryTool[];
 }) {
-  const color = { pdf: '#ff0000', video: '#8000ff', image: '#00c853', face: '#ff00ff' }[module];
-  const iconText = module === 'video' ? '#fff' : '#000';
+  const accent = MODULE_ACCENT[module];
+  const counter = MODULE_COUNTER[module];
   const basePath = `/${module}`;
 
   const categories = useMemo(
@@ -30,7 +31,7 @@ export function ToolGallery({
 
   return (
     <main className={`module-page module-${module} tool-gallery-page`}>
-      <p className="module-kicker">{module} tools</p>
+      <p className="module-kicker">Counter {counter.number} · {counter.name}</p>
       <h1>{title}</h1>
       <p className="gallery-intro">{description}</p>
       {categories.length > 1 && (
@@ -54,12 +55,13 @@ export function ToolGallery({
       <section className="tool-grid" aria-label={`${title} tools`}>
         {visibleTools.map((tool) => (
           <Link key={tool.id} href={tool.href ?? `${basePath}/${tool.id}`} className="tool-card">
-            <span className="tool-icon" style={{ background: color, color: iconText }}>{tool.icon}</span>
+            <span className="tool-icon" style={{ background: accent.fill, color: accent.text }}>{tool.icon}</span>
+            {tool.productName && <span className="product-tag">{tool.productName}</span>}
             <span className="tool-title">{tool.title}</span>
             <span className="tool-description">{tool.description}</span>
             <span className="tool-footer">
-              <span className="locality-badge" data-leaves={tool.leaves ?? false}>{tool.leaves ? 'Leaves machine' : 'Stays local'}</span>
-              <span className="cost-tag">{tool.cost ?? 'FREE'}</span>
+              <span className="locality-badge" data-leaves={tool.leaves ?? false}>{tool.leaves ? 'Sent out' : 'House pour'}</span>
+              <span className="cost-tag">{tool.cost ?? 'House'}</span>
             </span>
           </Link>
         ))}

@@ -6,7 +6,95 @@
 
 ---
 
+## Design
+
+### ADR-028 — Adopt "OmniX Cafe" as the visual identity; retire the brutalist iLovePDF×RawBlock system
+**Decision:** Replace the `Design/omnix-DESIGN.md` brutalist system (thick black
+borders, per-module fill colors, Archivo Black/Work Sans/Space Mono) with a new
+editorial system at `Design/omnix-cafe/` (paper/ink/acid ground, hairline rules,
+condensed-display + mono type). The new system frames OmniX as a four-counter
+cafe: PDF is "The Matcha Bar" (every PDF tool becomes a matcha product/grade),
+Video is "The Steam Press," Image is "The Darkroom," Face is "The Mask
+Counter." Each counter keeps a persistent accent color (acid/ember/steel/plum)
+for wayfinding, same role the old system's module colors played. The old
+system's load-bearing functional components (Locality Badge, Cost Tag, Lane
+Badge, Provider Chain Indicator, Consent Gate, Spend Ledger) are not dropped —
+they're reskinned 1:1 as Pour Slip, The Tab, Counter Lane, The Route Slip,
+Consent Slip, and The Ledger, keeping the same underlying behavior (disclose
+locality/cost before the click, never in a tooltip; consent gate is never
+dismissible by backdrop/Esc). The old system is archived, not deleted, at
+`Design/archives/omnix-DESIGN.md` and `Design/archives/OmniX Mockup.html`.
+**Why:** The user wanted a redesign that felt distinctive rather than a generic
+SaaS/brutalist grid, and specifically wanted to draw on the editorial language
+studied in `Design/matcha-cartel/` (an original system inspired by that
+study's transferable principles, not a reuse of its brand/palette/copy — see
+that folder's own README for the ethical boundary). The user's creative
+brief was to reframe the four modules as different counters/products of a
+cafe, with PDF mapped directly to matcha. A full-flythrough HTML mockup was
+built and published as a Claude artifact to validate the concept (masthead,
+four-counter hero board, the Matcha Bar menu, a working order-ticket
+interaction, a thesis panel, and a ledger appendix) before this folder was
+written — the user confirmed the concept ("looks like a good concept") before
+this ADR and the `Design/omnix-cafe/` docs were created.
+**Rejected:** Designing the reskinned components from scratch instead of
+carrying over the old system's behavior — rejected because the old
+components encode real product constraints (CLAUDE.md's local/cloud
+disclosure, pay-per-use cost transparency, consent-gate rules), not just
+visual style; the user explicitly chose to reskin rather than redesign these
+when asked. Archiving `Design/matcha-cartel/` alongside the old system —
+rejected; it remains an active reference the new system's rationale points
+back to, distinct from the superseded brutalist spec. Giving all four
+counters equal visual weight — rejected; the concept requires the Matcha Bar
+to read as the flagship, so it alone gets the full-acid treatment while the
+other three stay in quieter accents.
+
+---
+
 ## Product & Scope
+
+### ADR-027 — All Stirling-backed PDF routes write through assetStore(); Stirling PDF moves to a Cloud Run container
+**Decision:** Every PDF route that calls Stirling PDF (24 of 27 tools) now writes its output through
+`assetStore()` (`lib/storage`) instead of `fs/promises.writeFile` to `homedir()/OmniX/workspace` — the
+same Blob-vs-local abstraction "Merge PDF" already used, picked automatically by
+`OMNIX_STORAGE_MODE`. 19 single-file-in/single-file-out routes (compress, html/markdown-to-pdf,
+convert-to-excel/image/markdown/pdfa/word/powerpoint, crop, ocr, office-to-pdf, page-numbers, protect,
+redact, repair, rotate, unlock, watermark) were additionally consolidated onto one shared helper
+(`lib/pdf/route-helpers.ts`), which also adds multi-file batch support (N files in → 1 file per input,
+zipped with `jszip` when N>1). The other 5 (split, reorder, image-to-pdf, sign, form-fill) keep their
+existing single-call shapes — batching many *different* PDFs through, say, one shared page-reorder
+order doesn't make sense — but got the same storage-migration treatment. Separately: the local Stirling
+PDF instance (`docker-compose.yml`, `stirlingtools/stirling-pdf:latest` on `localhost:8080`) is being
+redeployed to Cloud Run in the existing `OmniX` GCP project (`gen-lang-client-0082139257`) as a
+scale-to-zero service, with `STIRLING_PDF_URL` set in Vercel production env to point at it.
+**Why:** A live production test (2026-07-26, user report: "PDF to PowerPoint doesn't work", error
+`Unexpected token '<'`) surfaced that literally no Stirling-backed PDF tool has ever worked on Vercel —
+`STIRLING_PDF_URL` defaults to `localhost:8080`, which is nothing inside a Vercel serverless function,
+and even a successful Stirling call would have written its result somewhere the browser could never
+retrieve it. This had gone unnoticed because live verification for P1's newer functions (2026-07-22/25
+sessions) was explicitly deferred to the user testing in production, and nobody had yet tried a
+Stirling-backed tool live before this session. Cloud Run (not a bare VM or a subscription PaaS) matches
+CLAUDE.md's pay-per-use constraint (D-hard-constraint-2) via scale-to-zero — the container costs
+nothing when idle, only while actively converting a file — and was already the production target named
+for "the Stirling-PDF JAR" in the pre-existing Vercel-migration decision (`DECISIONS.md` L222,
+2026-07-25 session).
+**Rejected:** A one-off fix scoped to just PDF-to-Word/PowerPoint/Office-to-PDF (the 3 tools the user
+actually hit) — the user explicitly chose the full 24-route fix over a narrower one when asked, and
+the root cause (no reachable Stirling, no Blob-storage write) is identical across every Stirling route,
+so a narrow fix would have left 21 other tools silently broken in production with the exact same
+symptom. A subscription/always-on VM for Stirling — rejected on the same pay-per-use grounds; accepted
+trade-off is cold-start latency (LibreOffice-backed conversions add real startup time) on the first
+request after idle. Deploying Stirling immediately without confirming a hosting decision — asked first
+via `AskUserQuestion` since standing up billed cloud infrastructure is a real, hard-to-reverse cost
+commitment, not a reversible local code change.
+**Blocked / open:** GCP billing is not enabled on `gen-lang-client-0082139257` — both linked billing
+accounts on the owner's Google account show closed/inactive
+(`gcloud beta billing projects describe` → `billingEnabled: False`), and enabling billing requires
+entering a payment method in the Cloud Console, which is not CLI-automatable. The Cloud Run deploy and
+`STIRLING_PDF_URL` env var are on hold until the user does this:
+https://console.cloud.google.com/billing/linkedaccount?project=gen-lang-client-0082139257. Everything
+else in this ADR (the storage migration, batch support, download links) is already merged and takes
+effect on next deploy — `OMNIX_STORAGE_MODE=blob` and `BLOB_READ_WRITE_TOKEN` were already set in
+Vercel production before this session.
 
 ### ADR-026 — Every tool gets its own URL; drag-and-drop uses plain HTML5 DnD, no new dependency
 **Decision:** All 43 tools across the 4 modules (27 PDF + 10 video + 3 image + 3 face) moved from

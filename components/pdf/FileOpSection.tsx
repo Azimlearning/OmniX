@@ -8,9 +8,10 @@ import { ReorderableFileList } from '@/components/tools/ReorderableFileList';
 interface FieldConfig {
   name: string;
   label: string;
-  type?: 'text' | 'number' | 'password';
+  type?: 'text' | 'number' | 'password' | 'checkbox';
   placeholder?: string;
   defaultValue?: string;
+  hint?: string;
 }
 
 // pdf.js touches `window`/canvas only once this actually runs (a drag/drop event, always
@@ -64,10 +65,11 @@ export function FileOpSection({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [outputName, setOutputName] = useState('');
   const [fieldValues, setFieldValues] = useState<Record<string, string>>(
-    Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? '']))
+    Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? (f.type === 'checkbox' ? 'false' : '')]))
   );
   const [status, setStatus] = useState('');
   const [outputPath, setOutputPath] = useState('');
+  const [jobId, setJobId] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   async function handleSubmit() {
@@ -76,14 +78,15 @@ export function FileOpSection({
       return;
     }
     for (const f of fields) {
-      if (!fieldValues[f.name]?.trim()) {
+      if (f.type !== 'checkbox' && !fieldValues[f.name]?.trim()) {
         setStatus(`Fill in: ${f.label}`);
         return;
       }
     }
     setIsLoading(true);
-    setStatus('Processing…');
+    setStatus('Brewing…');
     setOutputPath('');
+    setJobId('');
     try {
       if (directBlobUpload) {
         const uploaded = await Promise.all(
@@ -113,7 +116,7 @@ export function FileOpSection({
           return;
         }
         window.location.assign(data.downloadUrl);
-        setStatus('Merged PDF download started.');
+        setStatus('Batch ready — download started.');
         return;
       }
 
@@ -134,7 +137,7 @@ export function FileOpSection({
         link.download = 'omnix-merged.pdf';
         link.click();
         URL.revokeObjectURL(url);
-        setStatus('File downloaded.');
+        setStatus('Batch ready — file downloaded.');
         return;
       }
       const data = await res.json();
@@ -142,8 +145,9 @@ export function FileOpSection({
         setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
         return;
       }
-      setStatus('Done.');
+      setStatus('Batch ready.');
       setOutputPath(data.job.output_path);
+      setJobId(data.job.id);
     } catch (err) {
       setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -194,26 +198,47 @@ export function FileOpSection({
           <p className="mt-1 text-xs text-gray-400">“.pdf” is added automatically if omitted.</p>
         </div>
       )}
-      {fields.map((f) => (
-        <div key={f.name}>
-          <label htmlFor={`${slug}-${f.name}`} className="block text-sm font-medium">
+      {fields.map((f) =>
+        f.type === 'checkbox' ? (
+          <label key={f.name} htmlFor={`${slug}-${f.name}`} className="flex items-center gap-2 text-sm font-medium">
+            <input
+              id={`${slug}-${f.name}`}
+              type="checkbox"
+              checked={fieldValues[f.name] === 'true'}
+              onChange={(e) => setFieldValues((v) => ({ ...v, [f.name]: e.target.checked ? 'true' : 'false' }))}
+            />
             {f.label}
+            {f.hint && <span className="text-xs font-normal text-gray-400">— {f.hint}</span>}
           </label>
-          <input
-            id={`${slug}-${f.name}`}
-            type={f.type ?? 'text'}
-            className="w-full border p-2"
-            placeholder={f.placeholder}
-            value={fieldValues[f.name] ?? ''}
-            onChange={(e) => setFieldValues((v) => ({ ...v, [f.name]: e.target.value }))}
-          />
-        </div>
-      ))}
+        ) : (
+          <div key={f.name}>
+            <label htmlFor={`${slug}-${f.name}`} className="block text-sm font-medium">
+              {f.label}
+            </label>
+            <input
+              id={`${slug}-${f.name}`}
+              type={f.type ?? 'text'}
+              className="w-full border p-2"
+              placeholder={f.placeholder}
+              value={fieldValues[f.name] ?? ''}
+              onChange={(e) => setFieldValues((v) => ({ ...v, [f.name]: e.target.value }))}
+            />
+          </div>
+        )
+      )}
       <button onClick={handleSubmit} disabled={isLoading}>
-        {isLoading ? 'Processing…' : title}
+        {isLoading ? 'Brewing…' : 'Brew'}
       </button>
       <p>{status}</p>
-      {outputPath && <p className="text-sm text-gray-500">Saved to: {outputPath}</p>}
+      {jobId && (
+        <a
+          href={`/api/workspace/download?jobId=${jobId}`}
+          className="inline-block bg-black px-4 py-2 text-sm font-medium text-white"
+        >
+          Download result
+        </a>
+      )}
+      {outputPath && <p className="text-xs text-gray-400">{outputPath.endsWith('.zip') ? 'Batch result (ZIP): ' : 'Saved: '}{outputPath}</p>}
     </section>
   );
 }

@@ -28,9 +28,9 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <section className="login-card">
-        <p className="module-kicker">Personal workspace</p>
+        <p className="module-kicker">Private workspace · four counters</p>
         <h1>Welcome to OmniX</h1>
-        <p className="mt-4 text-sm">Enter your owner password to access your private creative workspace.</p>
+        <p className="mt-4 text-sm">Enter your owner password to open the house.</p>
         <form className="space-y-4" onSubmit={submit}>
           <label className="block text-sm font-medium" htmlFor="owner-password">Owner password</label>
           <input id="owner-password" type="password" autoFocus autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />

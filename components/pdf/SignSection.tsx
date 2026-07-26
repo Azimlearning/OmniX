@@ -15,6 +15,7 @@ export function SignSection() {
   const [certFile, setCertFile] = useState<File | null>(null);
   const [status, setStatus] = useState('');
   const [outputPath, setOutputPath] = useState('');
+  const [jobId, setJobId] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   async function handleSubmit() {
@@ -35,8 +36,9 @@ export function SignSection() {
       return;
     }
     setIsLoading(true);
-    setStatus('Signing…');
+    setStatus('Brewing…');
     setOutputPath('');
+    setJobId('');
     try {
       const formData = new FormData();
       formData.append('file', file);
@@ -52,8 +54,9 @@ export function SignSection() {
         setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
         return;
       }
-      setStatus('Done.');
+      setStatus('Batch ready.');
       setOutputPath(data.job.output_path);
+      setJobId(data.job.id);
     } catch (err) {
       setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -132,10 +135,18 @@ export function SignSection() {
         </div>
       )}
       <button onClick={handleSubmit} disabled={isLoading}>
-        {isLoading ? 'Signing…' : 'Sign'}
+        {isLoading ? 'Brewing…' : 'Brew'}
       </button>
       <p>{status}</p>
-      {outputPath && <p className="text-sm text-gray-500">Saved to: {outputPath}</p>}
+      {jobId && (
+        <a
+          href={`/api/workspace/download?jobId=${jobId}`}
+          className="inline-block bg-black px-4 py-2 text-sm font-medium text-white"
+        >
+          Download result
+        </a>
+      )}
+      {outputPath && <p className="text-xs text-gray-400">Saved: {outputPath}</p>}
     </section>
   );
 }

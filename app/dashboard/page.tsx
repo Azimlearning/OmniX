@@ -12,10 +12,10 @@ export default async function DashboardPage() {
 
   return (
     <main className="dashboard-page space-y-8">
-      <p className="module-kicker">Spend, jobs, and providers</p>
+      <p className="module-kicker">Every batch, logged</p>
       <div>
-        <h1 className="text-2xl font-semibold">Workspace dashboard</h1>
-        <p className="mt-1 text-sm text-gray-600">Local job history, estimated spend, saved outputs, and provider routing.</p>
+        <h1 className="text-2xl font-semibold">The Ledger</h1>
+        <p className="mt-1 text-sm text-gray-600">Local pours cost nothing; metered runs show what they cost, the moment they run. Job history, estimated spend, saved outputs, and provider routing, all in one place.</p>
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -25,13 +25,13 @@ export default async function DashboardPage() {
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
-        <SummaryTable title="Spend by module" rows={summary.byModule.map((row) => [row.module, String(row.jobs), money(row.cost)])} />
+        <SummaryTable title="Spend by counter" rows={summary.byModule.map((row) => [row.module, String(row.jobs), money(row.cost)])} />
         <SummaryTable title="Spend by provider" rows={summary.byProvider.map((row) => [row.provider, String(row.jobs), money(row.cost)])} />
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-medium">Provider chains</h2>
-        <p className="text-xs text-gray-500">Order is the live fallback order. “Configured” only reports whether the server has the required environment variables; it never exposes values.</p>
+        <h2 className="text-lg font-medium">The Route Slip</h2>
+        <p className="text-xs text-gray-500">Order is the live fallback order — House Blend (local), Guest Roaster (managed API), or Private Reserve (rented cloud-GPU). “Configured” only reports whether the server has the required environment variables; it never exposes values.</p>
         <div className="grid gap-3 md:grid-cols-2">
           {providerChainCatalog.map((chain) => (
             <article key={chain.feature} className="rounded border p-4">

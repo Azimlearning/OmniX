@@ -10,6 +10,7 @@ export function FormFillSection() {
   const [flatten, setFlatten] = useState(false);
   const [status, setStatus] = useState('');
   const [outputPath, setOutputPath] = useState('');
+  const [jobId, setJobId] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   async function handleListFields() {
@@ -49,8 +50,9 @@ export function FormFillSection() {
       return;
     }
     setIsLoading(true);
-    setStatus('Filling form…');
+    setStatus('Brewing…');
     setOutputPath('');
+    setJobId('');
     try {
       const formData = new FormData();
       formData.append('file', file);
@@ -62,8 +64,9 @@ export function FormFillSection() {
         setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
         return;
       }
-      setStatus('Done.');
+      setStatus('Batch ready.');
       setOutputPath(data.job.output_path);
+      setJobId(data.job.id);
     } catch (err) {
       setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -101,10 +104,18 @@ export function FormFillSection() {
         Flatten (make filled values non-editable)
       </label>
       <button onClick={handleFill} disabled={isLoading}>
-        {isLoading ? 'Filling…' : 'Fill form'}
+        {isLoading ? 'Brewing…' : 'Brew'}
       </button>
       <p>{status}</p>
-      {outputPath && <p className="text-sm text-gray-500">Saved to: {outputPath}</p>}
+      {jobId && (
+        <a
+          href={`/api/workspace/download?jobId=${jobId}`}
+          className="inline-block bg-black px-4 py-2 text-sm font-medium text-white"
+        >
+          Download result
+        </a>
+      )}
+      {outputPath && <p className="text-xs text-gray-400">Saved: {outputPath}</p>}
     </section>
   );
 }

@@ -13,6 +13,133 @@ Entry format:
 
 ---
 
+### 2026-07-26 — Rippled the OmniX Cafe design system into the live app
+- **Changed:** Implemented the `Design/omnix-cafe/` spec app-wide, per
+  `refdocs/plans/2026-07-26-omnix-cafe-redesign.md`. `app/globals.css`
+  rewritten in place — every existing class name kept (`.tool-card`,
+  `.locality-badge`, `.dropzone`, `.module-page`, etc.), only the tokens/
+  rules inside changed: paper/ink/acid/ember/steel/plum/crema tokens
+  replace the old white/black/module-hue brutalist palette; hairline (1px)
+  borders replace 3–5px thick borders; the three already-loaded fonts
+  (Archivo Black/Work Sans/Space Mono) were reused for the display/body/
+  meta roles instead of loading new ones. `lib/tools/types.ts` gained
+  `productName` on `GalleryTool` plus centralized `MODULE_ACCENT` and
+  `MODULE_COUNTER` constants (previously module colors were duplicated
+  ad-hoc in `ToolGrid.tsx` and `ToolGallery.tsx`). `lib/tools/{pdf,video,
+  image,face}.ts` gained a `productName` per tool — all 27 PDF tools got a
+  full matcha-product name (e.g. Compress → "Concentrate Shot", Merge →
+  "House Blend"), Video/Image/Face got lighter counter-appropriate names
+  (Steam Press/Darkroom/Mask Counter vocabulary) — titles/descriptions
+  stayed literal so tools are still findable by their real function.
+  `ToolGrid.tsx`, `ToolGallery.tsx`, `ToolPageShell.tsx` now render the
+  product tag and counter framing and use the centralized accent/counter
+  constants; locality badge copy changed to "House pour"/"Sent out" (Pour
+  Slip). `Dropzone.tsx` default hint copy updated. PDF's Order Button verb
+  is now "Brew" (`FileOpSection.tsx`, `SignSection.tsx`,
+  `FormFillSection.tsx`, `ReorderPagesSection.tsx`), with matching
+  "Brewing…"/"Batch ready." status copy. `app/page.tsx` gained a
+  four-counter masthead above the existing `ToolGrid` (kept the real
+  live-spend ledger strip unchanged). `app/{pdf,video,image,face}/page.tsx`
+  gallery titles/descriptions reworded to name each counter.
+  `app/dashboard/page.tsx` reworded to "The Ledger" / "The Route Slip"
+  voice (data/table logic untouched). `app/login/page.tsx` got a light
+  copy pass.
+- **Decided:** Executed as one pass across all four modules instead of the
+  staged one-counter-at-a-time order in `Design/omnix-cafe/05-implementation.md`,
+  because the app already centralizes tool chrome (`ToolGallery`,
+  `ToolPageShell`, `Dropzone`, `lib/tools/*`) — rewriting the shared
+  stylesheet and catalog data reskins all four counters simultaneously,
+  making the staged order's per-module risk hedge unnecessary. Kept every
+  CSS class name stable so no page.tsx needed structural changes beyond
+  copy.
+- **Deviations:** User said "proceed with implementation, don't ask for
+  confirmation, just proceed until finish" — plan/execution docs were
+  written and the ripple executed in the same session without further
+  check-ins, per that instruction.
+- **Known issues / next steps:** No dedicated Consent Slip component
+  rebuild for the Face module — it inherits the new tokens but wasn't
+  given bespoke attention. `tsc --noEmit` and `bun run build` both pass
+  clean. Not yet live-verified in a browser (no dev server was started this
+  session) — worth a visual pass before considering this fully done.
+
+---
+
+### 2026-07-26 — New "OmniX Cafe" design system, replacing the brutalist iLovePDF×RawBlock spec
+- **Changed:** Built a full editorial redesign concept at `Design/omnix-cafe/`
+  (README + 01-identity/02-system/03-components/04-motion/05-implementation +
+  `tokens.css`), inspired by the transferable principles studied in
+  `Design/matcha-cartel/` (an original system, not a reuse of that study's
+  brand/palette/copy). Concept: OmniX as a four-counter cafe — PDF is "The
+  Matcha Bar" (every PDF tool reframed as a matcha product/grade), Video is
+  "The Steam Press," Image is "The Darkroom," Face is "The Mask Counter,"
+  each with its own accent color (acid/ember/steel/plum) for wayfinding. The
+  old system's functional components (Locality Badge, Cost Tag, Lane Badge,
+  Provider Chain Indicator, Consent Gate, Spend Ledger) were reskinned, not
+  redesigned, into Pour Slip / The Tab / Counter Lane / The Route Slip /
+  Consent Slip / The Ledger — same underlying disclosure/consent behavior.
+  A full-flythrough HTML mockup (masthead, hero board, Matcha Bar menu, a
+  working order-ticket interaction, thesis panel, ledger appendix) was
+  published as a Claude artifact and confirmed with the user before this
+  folder was written. Old system archived (not deleted) via `git mv`:
+  `Design/omnix-DESIGN.md` → `Design/archives/omnix-DESIGN.md`,
+  `Design/OmniX Mockup.html` → `Design/archives/OmniX Mockup.html`.
+- **Decided:** See ADR-028.
+- **Deviations:** None — user confirmed scope (archive just the old system,
+  reskin rather than redesign the signature components, keep per-module
+  accent colors, docs + a real `tokens.css`) via explicit questions before
+  this folder was written.
+- **Known issues / next steps:** This is design spec only — nothing in
+  `app/` has changed yet. Per CLAUDE.md's "plan before you build," a
+  `refdocs/plans/` + `refdocs/execution/` pair for rippling this into real
+  pages still needs to be created before any counter is rebuilt; suggested
+  order is Matcha Bar (PDF) first since P1 is functionally complete, then
+  home shell, then Darkroom, Steam Press, Mask Counter, then `/dashboard`
+  last (see `05-implementation.md` "Ripple order"). The `git mv` of the two
+  old design files is staged but not committed.
+
+---
+
+### 2026-07-26 — Fixed production PDF conversion: Blob storage migration, batch conversion, OCR toggle
+- **Changed:** User reported PDF-to-PowerPoint failing live (`omnix-phi.vercel.app`) with a
+  "Unexpected token '<'" network error. Root-caused to two stacked, pre-existing gaps rather than a
+  bug in that one tool: (1) `STIRLING_PDF_URL` defaults to `localhost:8080`, unreachable from any
+  Vercel serverless function — every Stirling-backed route, not just PPTX, has been non-functional in
+  production since the 2026-07-22/25 sessions that built them; (2) those same 24 routes wrote output
+  to local disk (`homedir()/OmniX/workspace`) via `fs/promises.writeFile` instead of `assetStore()`,
+  so even a successful conversion would be unrecoverable on Vercel's ephemeral filesystem, and no route
+  UI ever surfaced a `/api/workspace/download?jobId=` link — only "Merge PDF" had been migrated to the
+  Blob-storage pattern. Fixed both: new `lib/pdf/route-helpers.ts` (`handleBatchConversion`,
+  `parseUploadForm`, `replaceExtension`) runs 1..N uploaded files through a per-file Stirling call,
+  zips results with `jszip` when N>1, and always writes through `assetStore()` (Blob in production,
+  local disk in dev — picked by `OMNIX_STORAGE_MODE`, unchanged from before). All 19 single-file-in
+  Stirling routes (compress, convert-from-html, convert-from-markdown, convert-to-excel,
+  convert-to-image, convert-to-markdown, convert-to-pdfa, convert-to-powerpoint, convert-to-word, crop,
+  ocr, office-to-pdf, page-numbers, protect, redact, repair, rotate, unlock, watermark) now go through
+  this helper and support multi-file batch upload; their `page.tsx`s gained `multiple`. The 5
+  differently-shaped routes (split, reorder, image-to-pdf, sign, form-fill) keep their existing
+  single-call shape but now write through `assetStore()` too. `FileOpSection.tsx` gained a `checkbox`
+  field type and a real "Download result" button (`/api/workspace/download?jobId=`) instead of just
+  printing the raw output path; the three bespoke components (`SignSection`, `ReorderPagesSection`,
+  `FormFillSection`) got the same download-button treatment. PDF-to-Word and PDF-to-PowerPoint gained
+  an "Run OCR first" checkbox (chains `stirling.ocr()` before the conversion call) for scanned PDFs.
+- **Decided:** See ADR-027 for the full storage-migration + Cloud Run hosting decision.
+- **Deviations:** None from what the user approved (full 24-route fix + Cloud Run deploy), except the
+  Cloud Run deployment itself, which is blocked — see below.
+- **Known issues / next steps:** **GCP billing is not enabled** on the `OmniX` project
+  (`gen-lang-client-0082139257`) — both linked Google billing accounts show closed/inactive, which
+  only the user can fix (payment method entry is not a CLI-automatable step):
+  https://console.cloud.google.com/billing/linkedaccount?project=gen-lang-client-0082139257. Once
+  billing is active, deploy `stirlingtools/stirling-pdf:latest` to Cloud Run (scale-to-zero) and set
+  `STIRLING_PDF_URL` in Vercel production env — that is the one remaining step before every PDF tool
+  works live. `OMNIX_STORAGE_MODE=blob` and `BLOB_READ_WRITE_TOKEN` were already set in Vercel
+  production (confirmed via `vercel env ls`), so today's storage-migration code takes effect
+  immediately on next deploy, independent of the Stirling hosting gap. No live Stirling run performed
+  this session (Docker Desktop wasn't running locally, and starting it risks the disk-pressure issue
+  flagged in a previous session) — verification is `bunx tsc --noEmit` + `bun run build`, both clean,
+  not a real conversion. Also excluded an unrelated, untracked `ditto.site/` directory (a separate
+  open-source project, not part of OmniX) from `tsconfig.json` — it was breaking `next build`'s
+  type-check; flagged to the user rather than deleted.
+
 ### 2026-07-25 — Dedicated tool pages, all-module gallery, drag-and-drop (all 4 modules)
 - **Changed:** Restructured every module's tool surface from `?tool=` query-param branching in one
   big page (`app/pdf/page.tsx` alone was 772 lines for 27 tools) into 43 dedicated routes

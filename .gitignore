@@ -3,6 +3,10 @@ vendor/
 engines/
 reference/
 
+# ditto.site design-reference tool output (site-style-reference skill) — large scraped captures,
+# never committed; see Design/matcha-cartel/ for the distilled, checked-in study
+ditto.site/
+
 # Secrets & env
 .env
 .env.local
