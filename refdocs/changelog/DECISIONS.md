@@ -52,6 +52,61 @@ other three stay in quieter accents.
 
 ## Product & Scope
 
+### ADR-030 — Unimplemented Boas-PDF capabilities fail loudly (`BoasCapabilityError`), never silently no-op
+**Decision:** Every Boas-PDF operation not yet implemented throws `BoasCapabilityError` via a shared
+`unavailable(operation: string)` helper (`lib/boas-pdf/index.ts`) instead of returning the input
+unchanged, a best-effort degraded result, or falling back to an external service. `lib/boas-pdf/
+capabilities.ts` tracks every operation's real status (`available` / `in_progress` / `planned`) as
+a single source of truth, independent of whether a gallery entry or route file happens to exist yet.
+**Why:** A personal tool with no support team has exactly one chance to tell the user "this doesn't
+work yet" — a silent no-op (e.g. "protect" returning an unprotected file) or a garbled partial result
+(e.g. "unlock" on a genuinely encrypted PDF via `ignoreEncryption`, which parses without decrypting)
+is strictly worse than a clear error, because it looks like success until the user notices the file
+is wrong, possibly much later. This is the same "surface it, don't guess" posture ADR-019/020/025
+already established for unverified schemas, applied to unimplemented capabilities instead of
+uncertain ones.
+**Rejected:** Hiding unimplemented tools from the gallery entirely until built — rejected because the
+user explicitly wants the full menu visible (matches the "OmniX Cafe" menu framing, ADR-028) with
+honest status, not a moving list of what happens to exist; a visible tool that clearly fails beats an
+invisible one. A generic fallback (e.g. routing `protect`/`unlock` back to a hypothetical external
+service) — rejected because the whole point of the Boas-PDF migration (ADR-029) was removing every
+external-service dependency; a stub is honest, a network fallback would quietly reintroduce the
+exact fragility being removed.
+
+### ADR-029 — Stirling PDF (Docker/Cloud Run) fully replaced by Boas-PDF, an in-process `pdf-lib`/`pdfjs-dist`/`jszip` engine
+**Decision:** Every PDF operation Stirling PDF used to back is reimplemented in-process as
+`lib/boas-pdf/` — pure `pdf-lib` (page/document manipulation), `pdfjs-dist` (text/structure
+extraction), and `jszip` (multi-file output packaging), with zero network calls and zero external
+service dependency. `docker-compose.yml` and `lib/stirling/client.ts` are deleted outright, not
+archived-in-place. All 24+ Stirling-backed routes under `app/api/pdf/` now call Boas-PDF functions
+instead of `createStirlingClient(...).*`. Where a capability isn't implemented yet, the route throws
+`BoasCapabilityError` (ADR-030) rather than pretending Stirling still exists behind it.
+**Why:** ADR-027 (2026-07-26) moved Stirling PDF's hosting target to a Cloud Run container, but that
+was blocked on GCP billing being disabled on the project — a payment-method entry only the user can
+do, not something CLI-automatable — and had already sat blocked once before. Every day it stayed
+blocked, all 24 Stirling-backed PDF tools were dead in production. An in-process engine eliminates
+the entire class of problem this ADR chain (ADR-022/023/025/027) kept hitting: no Docker image to
+version-drift against (ADR-025's `:latest`-vs-`main` risk), no container to deploy/keep warm, no
+`STIRLING_PDF_URL` to misconfigure, no billing gate to wait on. It also directly satisfies CLAUDE.md's
+hard constraint that only Stirling PDF and FFmpeg were meant to need local execution (D-09) — Boas-PDF
+retires the "Stirling" half of that constraint entirely, leaving only FFmpeg (video) as a
+local-process dependency.
+**Trade-offs accepted:** Some operations are simplified relative to what Stirling's Java/LibreOffice/
+Ghostscript stack could do. `compress` currently re-serializes with object streams rather than
+performing true content recompression. `pdf-to-word`/`pdf-to-excel` extract plain text into a minimal
+`.docx`/`.xlsx` shell rather than LibreOffice-fidelity conversion (layout, formatting, and images are
+not preserved). `pdf-to-pdfa` (`archive()`) rewrites metadata but does not perform true PDF/A
+conformance validation (ICC profiles, XMP). These are flagged, not hidden — `capabilities.ts` and
+`refdocs/plans/2026-07-27-boas-pdf-full-parity.md` track what's genuinely equivalent vs. simplified.
+**Rejected:** Waiting on GCP billing to unblock ADR-027's Cloud Run path — rejected because it had
+already blocked shipped functionality for days with no committed timeline, and the underlying
+problem (an external service Vercel can't reach without extra hosting) doesn't exist at all for an
+in-process engine. Keeping Stirling for the operations Boas-PDF can't yet match at full fidelity
+(compress, Word/Excel conversion) via a hybrid — rejected as premature complexity; the honest-stub
+pattern (ADR-030) means a user hitting a real gap gets a clear error today, and each gap has its own
+closure plan (`2026-07-27-boas-pdf-full-parity.md`) rather than permanently keeping two PDF engines
+alive for a handful of operations.
+
 ### ADR-027 — All Stirling-backed PDF routes write through assetStore(); Stirling PDF moves to a Cloud Run container
 **Decision:** Every PDF route that calls Stirling PDF (24 of 27 tools) now writes its output through
 `assetStore()` (`lib/storage`) instead of `fs/promises.writeFile` to `homedir()/OmniX/workspace` — the

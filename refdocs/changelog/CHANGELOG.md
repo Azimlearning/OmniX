@@ -13,6 +13,115 @@ Entry format:
 
 ---
 
+### 2026-07-27 — Logged the Boas-PDF migration properly; planned the remaining capability gaps
+- **Changed:** The prior two sessions shipped the Stirling→Boas-PDF migration and a ~30-tool
+  expansion batch without the mandatory paper trail — this session is that paper trail. Added
+  `refdocs/plans/2026-07-27-boas-pdf-full-parity.md` + its execution doc, scoping the 8 capabilities
+  Boas-PDF still can't do (OCR, password protect/unlock, certificate signing, PDF-to-image
+  rendering, split/merge by bookmarks, remove images) into 4 phases ordered cheapest-first: pure
+  `pdf-lib`/`pdfjs-dist` surgery with no new dependency (remove-images, bookmark split/merge) →
+  new pure-JS/WASM dependencies (`tesseract.js` for OCR, `node-signpdf`+`node-forge` for cert
+  signing) → encryption (research spike required first — `pdf-lib` has no write-encryption support,
+  candidate library unconfirmed) → PDF rasterization (research spike required first — needs a
+  canvas implementation in a serverless function, the highest platform-compatibility risk of the
+  four phases).
+- **Decided:** Named a *candidate* library per phase with an honest confidence level rather than
+  asserting a confirmed API — continuing this project's ADR-019/020/025 practice of not guessing
+  a dependency's schema/behavior from memory. Phases C (encryption) and D (rendering) are
+  explicitly gated on a research spike succeeding before any route code gets written, since both
+  involve either an unconfirmed library or a prebuilt-native-binary dependency whose Vercel/Fluid-
+  Compute compatibility can't be verified by reading docs alone.
+- **Deviations:** None from a pre-existing plan — this session *is* the plan-writing session,
+  triggered by the user asking to formalize the ad-hoc "next batch" list they'd given verbally.
+- **Known issues / next steps:** No code written this session — purely documentation (ADR-029:
+  Boas-PDF replaces Stirling; ADR-030: unimplemented capabilities fail loudly via
+  `BoasCapabilityError` rather than silently no-oping; this changelog; `STATUS.md`'s P1 section
+  updated to retire the Stirling/Docker narrative). Phase A of the new plan is the cheapest place
+  to start next.
+
+### 2026-07-27 — Expanded Boas-PDF to ~30 new tools reaching near-full Stirling parity
+- **Changed:** `lib/boas-pdf/index.ts` gained implementations for page ops (extract/remove/
+  duplicate/reverse/blank/scale/multi-page-layout/split-by-size/auto-split/table-of-contents/
+  overlay/flatten/remove-blank-pages), content ops (add-text/add-image/add-file-name/remove-
+  annotations/sanitize/auto-rotate/desaturate/adjust-colours/scanner-effect/extract-images), format
+  conversions (convert-to-csv/convert-to-rtf), and document inspection (metadata read/write,
+  permissions report with encryption/security-filter detection, show-javascript, auto-rename,
+  verify-signature). Each got its own route under `app/api/pdf/`, its own page under `app/pdf/`, and
+  a gallery entry in `lib/tools/pdf.ts`. New `lib/boas-pdf/capabilities.ts` is a self-reported
+  capability map (`available`/`in_progress`/`planned` per operation) that's now the source of truth
+  for what's real vs. stubbed. Also removed the `.env.local` `VERCEL=1` leftover (from a prior
+  `vercel env pull`) that was 503-ing local dev, and added `.vercelignore`.
+- **Decided:** Unimplemented operations (OCR, password protect/unlock, certificate signing, PDF-to-
+  image) throw `BoasCapabilityError` explicitly rather than silently no-oping or producing a
+  degraded result — logged as ADR-030.
+- **Deviations:** This batch was built directly by the user in parallel with this session's own
+  design-feedback work (visible mid-session as files changing under me — `lib/tools/pdf.ts` gained
+  new entries several times while I was mid-verification of something else). Verified after the
+  fact rather than planned-then-built in the usual sequence: `tsc --noEmit` clean, `bun test config
+  lib` 92 pass (the "2 fail / 2 errors" are pre-existing noise from the vendored `Stirling-PDF`
+  frontend source getting swept into the test glob, unrelated to this batch), `bun run build` clean,
+  and a full-page screenshot of `/pdf` confirmed all ~40 tool cards render with distinct icons.
+- **Known issues / next steps:** See the new plan doc (`2026-07-27-boas-pdf-full-parity.md`) for the
+  remaining 8 gaps and their build order.
+
+### 2026-07-26 — Cafe redesign, round 3: softened hover, full-bleed chapter bands, staggered reveal
+- **Changed:** Responded to a second round of live feedback ("hover too harsh," "too much empty
+  whitespace," "too little animation," re-pointing at the `matcha-cartel.com` reference). (1)
+  `.tool-card:hover`/`.home-counter:hover` no longer fully invert to a solid ink block — they now
+  lift with a subtle module-accent-tinted background wash (`color-mix()` against a new `--card-
+  accent` CSS variable set per-card via inline style) plus a `border-color` shift and a 1.12×
+  icon-scale, matching the reference site's own "1–2% scale, no bounce" hover language instead of
+  the prior brutalist full-invert. (2) The home page (`app/page.tsx`) was restructured from one
+  long column on a flat paper background into a sequence of full-bleed `<section>` bands — an acid
+  hero, then ember/steel/plum-tinted bands per counter (new `.home-band`/`.home-band-inner`/`.bg-
+  tint-*` classes in `app/globals.css`) — reviving the concept mockup's chapter-to-chapter contrast
+  that never made it into the real site the first time. (3) Tool cards inside each home chapter now
+  cascade in with a staggered fade (`.home-chapter.is-visible .tool-card:nth-child(n)` transition-
+  delays) as the chapter scrolls into view, instead of the whole chapter appearing as one block;
+  the masthead hero is now itself wrapped in `<Reveal>` for a fade-in on load. (4) Removed the
+  "LIVE SPEND IN DASHBOARD" ledger strip + mock budget bar from the home page (dead decoration,
+  redundant with the nav's own Dashboard link) — `.home-ledger`/`.budget-bar` CSS deleted as unused.
+  (5) Fixed the "Download result" button on `FileOpSection`/`SignSection`/`FormFillSection`/
+  `ReorderPagesSection` rendering with unreadable dark-on-dark text — same root cause as round 2's
+  card-underline bug (a raw Tailwind `bg-black`/`text-white` losing to the more specific `.omnix-app
+  a` rule), fixed by replacing the ad-hoc classes with a proper `.result-link` component class.
+- **Decided:** None of this changed the underlying tool functionality — purely visual/interaction
+  polish in direct response to feedback, no new ADR needed (round 2's ADR-028 already covers the
+  overall visual identity this stays within).
+- **Deviations:** A full-page Playwright screenshot initially made it look like chapter content was
+  duplicating across bands — investigated and confirmed this was an artifact of `fullPage`
+  screenshots not actually scrolling the browser, so off-screen chapters' scroll-reveal
+  `IntersectionObserver` never fired; not a real bug, confirmed by scrolling for real.
+- **Known issues / next steps:** `tsc --noEmit` and `bun run build` clean; visually verified via a
+  local dev server (hover states, full-bleed bands, staggered reveal, mobile viewport). This
+  landed in the same commit as the ~30-tool Boas-PDF batch below (the user asked to push
+  everything together) rather than its own commit.
+
+### 2026-07-26 — Stirling PDF (Docker) fully replaced by an in-process Boas-PDF engine
+- **Changed:** Retroactively logging a migration found already sitting in the working tree this
+  session (built directly by the user, not planned/executed by the assistant in the usual
+  plan-then-build sequence). `docker-compose.yml` and `lib/stirling/client.ts` are deleted outright.
+  New `lib/boas-pdf/index.ts` reimplements every PDF operation using `pdf-lib` (page/document
+  manipulation) + `pdfjs-dist` (text/structure extraction) + `jszip` (multi-file packaging) —
+  entirely in-process, zero network calls. All 24 Stirling-backed routes under `app/api/pdf/` were
+  rewired to call Boas-PDF functions instead of `createStirlingClient(...).*`.
+  `components/pdf/FileOpSection.tsx` also gained more robust error handling: a non-JSON response
+  (a proxy/deploy error page, a stale dev server) now surfaces a clear message instead of an
+  "Unexpected token '<'" network error.
+- **Decided:** See ADR-029 (full reasoning) and ADR-030 (the "fail loudly on unimplemented
+  capabilities" pattern this migration established). In short: ADR-027's Cloud Run path for Stirling
+  was blocked on GCP billing with no committed timeline, and an in-process engine removes the whole
+  class of problem (version drift, container deploys, misconfigured URLs, billing gates) rather than
+  waiting on that one blocker.
+- **Deviations:** Some operations are simplified relative to Stirling's Java/LibreOffice/Ghostscript
+  stack — `compress` re-serializes rather than truly recompressing; `pdf-to-word`/`pdf-to-excel`
+  extract plain text into a minimal document shell rather than preserving layout/formatting;
+  `pdf-to-pdfa` rewrites metadata but isn't true PDF/A-conformant. Flagged in ADR-029, not hidden.
+- **Known issues / next steps:** Before this session's tests/build/deploy pass (documented in the
+  round-2/round-3 entries above), this migration itself was verified: 86 real tests pass (`bun test
+  config lib`), `tsc --noEmit` clean, `bun run build` clean, deployed and confirmed live on
+  `omnix-phi.vercel.app`.
+
 ### 2026-07-26 — Cafe redesign, round 2: custom icons, receipt texture, interactive counters, chaptered home
 - **Changed:** Responded to live feedback on the first redesign pass (deployed to
   `omnix-phi.vercel.app`). (1) Home counter tiles were dead decoration — they're
