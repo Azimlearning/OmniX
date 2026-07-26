@@ -3,6 +3,7 @@ import { Archivo_Black, Space_Mono, Work_Sans } from "next/font/google";
 import Link from "next/link";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { ShellNav } from "@/components/shell/ShellNav";
+import { ScrollProgress } from "@/components/shell/ScrollProgress";
 import "./globals.css";
 
 const archivoBlack = Archivo_Black({
@@ -42,6 +43,7 @@ export default function RootLayout({
           attribute mismatch. This suppresses the warning for <body>'s own attributes ONLY — it does
           not hide real hydration bugs in the component tree below. */}
       <body className="omnix-app min-h-full flex flex-col" suppressHydrationWarning>
+        <ScrollProgress />
         <header className="omnix-topbar">
           <Link className="omnix-brand" href="/">OMNIX</Link>
           <ShellNav />

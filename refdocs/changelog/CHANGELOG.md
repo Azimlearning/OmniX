@@ -13,6 +13,56 @@ Entry format:
 
 ---
 
+### 2026-07-26 — Cafe redesign, round 2: custom icons, receipt texture, interactive counters, chaptered home
+- **Changed:** Responded to live feedback on the first redesign pass (deployed to
+  `omnix-phi.vercel.app`). (1) Home counter tiles were dead decoration — they're
+  now real `<Link>`s to each module, with a hover/focus text-swap from the
+  locality tag to "Enter the counter →" (CSS grid-stack crossfade, no JS
+  needed). (2) Tool cards got the same "get details" affordance as a
+  hover-revealed rotated stamp ("Open ticket →", `components/tools/ToolGallery.tsx`
+  + `components/home/ToolGrid.tsx`), plus real receipt texture: a torn
+  zigzag bottom edge (CSS gradient trick, not an image), a faint horizontal
+  grain, and a decorative barcode strip — all in `app/globals.css`. (3) Every
+  generic unicode-glyph icon (⊕⊘↕ etc., including the literal 🔒/🔓 lock
+  emoji) was replaced by a new hand-drawn SVG icon set,
+  `components/icons/CafeIcons.tsx` (~34 marks: teacup/whisk/strainer/padlock/
+  wax-seal/ticket-stub/clapperboard/film-frame and more), themed per counter
+  and shared where the concept is genuinely the same (e.g. one "brew" icon
+  across the 5 Cross-Brew PDF converters). `lib/tools/{pdf,video,image,
+  face}.ts`'s `icon` field now holds an icon-registry key instead of a
+  literal glyph. (4) The home page (`app/page.tsx`) no longer dumps all ~43
+  tools in one flat grid — it's now chaptered per counter (banner + a
+  curated front-counter selection + "View full menu →" to the counter's own
+  page), closer to the concept mockup's editorial pacing; `ToolGrid` was
+  generalized to accept a `tools` prop instead of hardcoding `ALL_TOOLS`.
+  Per-module gallery pages (`/pdf`, `/video`, `/image`, `/face`) keep their
+  full flat grid unchanged, per explicit feedback. (5) Added the motion the
+  matcha-cartel reference has and OmniX didn't: a scroll-progress hairline
+  (`components/shell/ScrollProgress.tsx`, mounted in `app/layout.tsx`) and a
+  scroll-reveal fade-in for home chapters (`components/shell/Reveal.tsx`),
+  both `prefers-reduced-motion`-safe.
+- **Decided:** Kept per-module gallery pages as a flat grid (not chaptered)
+  since the user was explicit they're fine there; reserved the chaptered
+  "cafe menu" treatment for home only. Reused icons across conceptually
+  identical tools (e.g. all format conversions) rather than forcing 43 fully
+  distinct marks — same reasoning a real icon system would use.
+- **Deviations:** Found and fixed a real specificity bug while verifying:
+  `.tool-card`/`.home-counter` (both `<a>` tags) were losing their
+  `text-decoration: none` to the more specific `.omnix-app a` base rule,
+  rendering every card as underlined — not caught in the first pass because
+  the local dev server couldn't be reached then (owner-access gate). Fixed
+  with `!important` on the two component rules.
+- **Known issues / next steps:** Hit `ENOSPC` (0 bytes free on C:) mid-session
+  during verification — see the disk-pressure memory for what happened and
+  the safe fix (`rm -rf .next`, but only with the dev server stopped first).
+  `tsc --noEmit` and `bun run build` both pass clean; visually verified via a
+  local dev server (with `VERCEL=` overridden for this run only, working
+  around the `.env.local` `VERCEL=1` leftover from `vercel env pull` that
+  otherwise 503s local dev) across desktop and a 390px mobile viewport.
+  Not yet committed/pushed — pending user confirmation.
+
+---
+
 ### 2026-07-26 — Rippled the OmniX Cafe design system into the live app
 - **Changed:** Implemented the `Design/omnix-cafe/` spec app-wide, per
   `refdocs/plans/2026-07-26-omnix-cafe-redesign.md`. `app/globals.css`

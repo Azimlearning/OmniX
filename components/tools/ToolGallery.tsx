@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { GalleryTool, ModuleId } from '@/lib/tools/types';
 import { MODULE_ACCENT, MODULE_COUNTER } from '@/lib/tools/types';
+import { CafeIcon } from '@/components/icons/CafeIcons';
 
 export type { GalleryTool };
 
@@ -55,7 +56,9 @@ export function ToolGallery({
       <section className="tool-grid" aria-label={`${title} tools`}>
         {visibleTools.map((tool) => (
           <Link key={tool.id} href={tool.href ?? `${basePath}/${tool.id}`} className="tool-card">
-            <span className="tool-icon" style={{ background: accent.fill, color: accent.text }}>{tool.icon}</span>
+            <span className="tool-icon" style={{ background: accent.fill, color: accent.text }}>
+              <CafeIcon name={tool.icon} />
+            </span>
             {tool.productName && <span className="product-tag">{tool.productName}</span>}
             <span className="tool-title">{tool.title}</span>
             <span className="tool-description">{tool.description}</span>
@@ -63,6 +66,8 @@ export function ToolGallery({
               <span className="locality-badge" data-leaves={tool.leaves ?? false}>{tool.leaves ? 'Sent out' : 'House pour'}</span>
               <span className="cost-tag">{tool.cost ?? 'House'}</span>
             </span>
+            <span className="tool-barcode" aria-hidden="true" />
+            <span className="tool-stamp" aria-hidden="true">Open ticket →</span>
           </Link>
         ))}
       </section>
