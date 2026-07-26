@@ -1,45 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { join } from 'path';
-import { mkdir, writeFile } from 'fs/promises';
-import { homedir } from 'os';
-import { db } from '@/lib/db/client';
-import { createJob, updateJobStatus } from '@/lib/db/jobs';
-import { createStirlingClient } from '@/lib/stirling/client';
+import { createStirlingClient, type StirlingFile } from '@/lib/stirling/client';
 import { env } from '@/config/env';
-
-const WORKSPACE = process.env.OMNIX_WORKSPACE_DIR ?? join(homedir(), 'OmniX', 'workspace');
+import { handleBatchConversion, parseUploadForm, replaceExtension } from '@/lib/pdf/route-helpers';
 
 export async function POST(req: NextRequest) {
-  let formData: FormData;
-  try {
-    formData = await req.formData();
-  } catch {
-    return NextResponse.json({ error: 'Invalid form data' }, { status: 400 });
-  }
+  const formData = await parseUploadForm(req);
+  if (formData instanceof NextResponse) return formData;
 
-  const file = formData.get('file') as File | null;
-  if (!file) {
-    return NextResponse.json({ error: 'Provide a PDF file' }, { status: 400 });
-  }
+  const ocrFirst = formData.get('ocr') === 'true';
+  const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
 
-  const job = createJob(db, { module: 'pdf', type: 'convert-to-word' });
-  try {
-    updateJobStatus(db, job.id, 'running');
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
-    const converted = await stirling.convertPdfToWord({ name: file.name, buffer });
-
-    const outDir = join(WORKSPACE, 'pdf');
-    await mkdir(outDir, { recursive: true });
-    const outPath = join(outDir, `converted-${job.id}.docx`);
-    await writeFile(outPath, converted);
-
-    const done = updateJobStatus(db, job.id, 'done', { output_path: outPath, provider: 'stirling-pdf' });
-    return NextResponse.json({ job: done });
-  } catch (err) {
-    const failed = updateJobStatus(db, job.id, 'failed', {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return NextResponse.json({ job: failed }, { status: 502 });
-  }
+  return handleBatchConversion(formData, {
+    jobType: 'convert-to-word',
+    outputContentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    outputName: (name) => replaceExtension(name, 'docx'),
+    convertOne: async (file: StirlingFile) => {
+      const source = ocrFirst ? { name: file.name, buffer: await stirling.ocr(file) } : file;
+      return stirling.convertPdfToWord(source);
+    },
+  });
 }

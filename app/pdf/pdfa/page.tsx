@@ -7,7 +7,8 @@ export default function PdfToPdfAPage() {
       <FileOpSection
         title="PDF to PDF/A"
         endpoint="/api/pdf/convert-to-pdfa"
-        outputHint="Converts to PDF/A, a format designed for long-term archiving."
+        multiple
+        outputHint="Converts to PDF/A, a format designed for long-term archiving. Select more than one PDF for a .zip back."
       />
     </ToolPageShell>
   );

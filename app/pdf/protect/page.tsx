@@ -7,7 +7,9 @@ export default function ProtectPdfPage() {
       <FileOpSection
         title="Protect PDF"
         endpoint="/api/pdf/protect"
+        multiple
         fields={[{ name: 'password', label: 'Password', type: 'password', placeholder: 'Choose a password' }]}
+        outputHint="Select more than one PDF to protect them all with the same password (returned as a .zip)."
       />
     </ToolPageShell>
   );

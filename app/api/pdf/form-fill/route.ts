@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { join } from 'path';
-import { mkdir, writeFile } from 'fs/promises';
-import { homedir } from 'os';
 import { db } from '@/lib/db/client';
 import { createJob, updateJobStatus } from '@/lib/db/jobs';
 import { createStirlingClient } from '@/lib/stirling/client';
+import { assetStore } from '@/lib/storage';
 import { env } from '@/config/env';
-
-const WORKSPACE = process.env.OMNIX_WORKSPACE_DIR ?? join(homedir(), 'OmniX', 'workspace');
 
 export async function POST(req: NextRequest) {
   let formData: FormData;
@@ -41,12 +37,10 @@ export async function POST(req: NextRequest) {
     const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
     const filled = await stirling.fillForm({ name: file.name, buffer }, values, flatten);
 
-    const outDir = join(WORKSPACE, 'pdf');
-    await mkdir(outDir, { recursive: true });
-    const outPath = join(outDir, `filled-${job.id}.pdf`);
-    await writeFile(outPath, filled);
+    const key = `pdf/form-fill/${job.id}/${file.name}`;
+    await assetStore().put({ key, data: filled, contentType: 'application/pdf', access: 'private' });
 
-    const done = updateJobStatus(db, job.id, 'done', { output_path: outPath, provider: 'stirling-pdf' });
+    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'stirling-pdf' });
     return NextResponse.json({ job: done });
   } catch (err) {
     const failed = updateJobStatus(db, job.id, 'failed', {

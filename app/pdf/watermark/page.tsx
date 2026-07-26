@@ -7,7 +7,9 @@ export default function WatermarkPdfPage() {
       <FileOpSection
         title="Watermark"
         endpoint="/api/pdf/watermark"
+        multiple
         fields={[{ name: 'watermarkText', label: 'Watermark text', placeholder: 'DRAFT' }]}
+        outputHint="Select more than one PDF to watermark them all with the same text (returned as a .zip)."
       />
     </ToolPageShell>
   );

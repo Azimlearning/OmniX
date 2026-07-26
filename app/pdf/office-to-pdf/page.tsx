@@ -8,7 +8,8 @@ export default function OfficeToPdfPage() {
         title="Office to PDF"
         endpoint="/api/pdf/office-to-pdf"
         accept=".doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt"
-        outputHint="Converts Word, Excel, PowerPoint, or other office documents to PDF via LibreOffice."
+        multiple
+        outputHint="Converts Word, Excel, PowerPoint, or other office documents to PDF via LibreOffice (a .zip of PDFs if you select more than one file)."
       />
     </ToolPageShell>
   );

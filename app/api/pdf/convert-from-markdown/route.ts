@@ -1,45 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { join } from 'path';
-import { mkdir, writeFile } from 'fs/promises';
-import { homedir } from 'os';
-import { db } from '@/lib/db/client';
-import { createJob, updateJobStatus } from '@/lib/db/jobs';
 import { createStirlingClient } from '@/lib/stirling/client';
 import { env } from '@/config/env';
-
-const WORKSPACE = process.env.OMNIX_WORKSPACE_DIR ?? join(homedir(), 'OmniX', 'workspace');
+import { handleBatchConversion, parseUploadForm, replaceExtension } from '@/lib/pdf/route-helpers';
 
 export async function POST(req: NextRequest) {
-  let formData: FormData;
-  try {
-    formData = await req.formData();
-  } catch {
-    return NextResponse.json({ error: 'Invalid form data' }, { status: 400 });
+  const formData = await parseUploadForm(req);
+  if (formData instanceof NextResponse) return formData;
+
+  for (const f of formData.getAll('file')) {
+    if (f instanceof File && !/\.(md|zip)$/i.test(f.name)) {
+      return NextResponse.json({ error: 'Provide .md or .zip files' }, { status: 400 });
+    }
   }
 
-  const file = formData.get('file') as File | null;
-  if (!file || !/\.(md|zip)$/i.test(file.name)) {
-    return NextResponse.json({ error: 'Provide a .md or .zip file' }, { status: 400 });
-  }
+  const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
 
-  const job = createJob(db, { module: 'pdf', type: 'convert-from-markdown' });
-  try {
-    updateJobStatus(db, job.id, 'running');
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const stirling = createStirlingClient({ baseUrl: env.stirlingBaseUrl() });
-    const pdf = await stirling.markdownToPdf({ name: file.name, buffer, mimeType: file.type });
-
-    const outDir = join(WORKSPACE, 'pdf');
-    await mkdir(outDir, { recursive: true });
-    const outPath = join(outDir, `from-markdown-${job.id}.pdf`);
-    await writeFile(outPath, pdf);
-
-    const done = updateJobStatus(db, job.id, 'done', { output_path: outPath, provider: 'stirling-pdf' });
-    return NextResponse.json({ job: done });
-  } catch (err) {
-    const failed = updateJobStatus(db, job.id, 'failed', {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return NextResponse.json({ job: failed }, { status: 502 });
-  }
+  return handleBatchConversion(formData, {
+    jobType: 'convert-from-markdown',
+    outputContentType: 'application/pdf',
+    outputName: (name) => replaceExtension(name, 'pdf'),
+    convertOne: (file) => stirling.markdownToPdf(file),
+  });
 }

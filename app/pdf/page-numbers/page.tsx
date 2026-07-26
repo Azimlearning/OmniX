@@ -7,6 +7,8 @@ export default function PageNumbersPage() {
       <FileOpSection
         title="Page Numbers"
         endpoint="/api/pdf/page-numbers"
+        multiple
+        outputHint="Select more than one PDF to number them all the same way (returned as a .zip)."
         fields={[
           { name: 'position', label: 'Position (1=top-left … 9=bottom-right)', type: 'number', defaultValue: '8' },
           { name: 'startingNumber', label: 'Starting number', type: 'number', defaultValue: '1' },
