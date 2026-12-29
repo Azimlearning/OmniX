@@ -1,6 +1,7 @@
 import { InferenceClient } from '@huggingface/inference';
 import type { ProviderResult } from './types';
 import type { GenerateImageInput } from './gemini';
+import { requireKey } from './guard';
 
 // Hugging Face Inference Providers as a managed image-generation path (text-to-image). HF routes the
 // request to whichever inference provider serves the model (its own + partners like fal/replicate/
@@ -36,18 +37,17 @@ export function createHfGenerateImage(client: HfImageClient, opts?: { model?: st
   };
 }
 
-// Built lazily so an unset HF_TOKEN doesn't break `bun test` (NODE_ENV=test skips .env.local). The
-// client still constructs without a token, but the request throws a clear auth error at call time —
-// so the entry is effectively inert until HF_TOKEN is set, same posture as the other key-gated paths.
+// Built lazily so an unset HF_TOKEN only fails this provider, at call time.
 let cached: InferenceClient | undefined;
 function realClient(): HfImageClient {
-  cached ??= new InferenceClient(process.env.HF_TOKEN);
+  cached ??= new InferenceClient(requireKey('HF_TOKEN'));
   return {
-    textToImage: (args) => cached!.textToImage(args, { outputType: 'blob' }),
+    textToImage: (args) =>
+      cached!.textToImage(args, { outputType: 'blob', signal: AbortSignal.timeout(120_000) }),
   };
 }
 
 export const hfGenerateImage = createHfGenerateImage(
-  { textToImage: (args) => realClient().textToImage(args) },
-  { model: process.env.HF_IMAGE_MODEL ?? DEFAULT_MODEL }
+  { textToImage: async (args) => realClient().textToImage(args) },
+  { model: process.env.HF_IMAGE_MODEL || DEFAULT_MODEL }
 );

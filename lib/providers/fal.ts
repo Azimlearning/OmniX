@@ -1,13 +1,14 @@
 import { fal } from '@fal-ai/client';
 import type { ProviderResult } from './types';
+import { downloadBytes, falCall, requireKey } from './guard';
 
-// fal.ai is the multi-model gateway for video (PRD §4.3, D-12). We default to a cheap image→video /
-// text→video model and download the resulting mp4 bytes. Flat per-call estimate — fal prices vary by
-// model/seconds; this is a rough heads-up, not billing. Update when a model is pinned + live-verified.
-const COST_PER_CLIP = 0.05;
-// Cheap, widely-available image→video model on fal. Text-only prompts also work (it generates from
-// the prompt). Swap the id here if a cheaper/better default emerges.
-const DEFAULT_MODEL = 'fal-ai/ltx-video';
+// fal.ai is the multi-model gateway for video (PRD §4.3, D-12). LTX Video is $0.02 per clip on both
+// endpoints (fal.ai/models/fal-ai/ltx-video/api). The text endpoint has no image input, so a source
+// image must go to the image-to-video endpoint or it is silently ignored.
+const COST_PER_CLIP = 0.02;
+const TEXT_MODEL = 'fal-ai/ltx-video';
+const IMAGE_MODEL = 'fal-ai/ltx-video/image-to-video';
+const TIMEOUT_MS = 600_000;
 
 // Minimal structural shape of what we use from the fal client, so tests can inject a fake.
 type FalClient = {
@@ -26,20 +27,18 @@ export function createFalGenerateVideo(client: FalClient, fetchFn: typeof fetch 
     const falInput: Record<string, unknown> = { prompt: input.prompt };
     if (input.imageUrl) falInput.image_url = input.imageUrl;
 
-    const result = await client.subscribe(input.model ?? DEFAULT_MODEL, { input: falInput });
+    const model = input.model ?? (input.imageUrl ? IMAGE_MODEL : TEXT_MODEL);
+    const result = await falCall(model, () => client.subscribe(model, { input: falInput }));
 
     // fal results nest the asset under data; video models return { video: { url } }.
     const url: string | undefined = result?.data?.video?.url ?? result?.video?.url;
     if (!url) {
       throw new Error('fal response contained no video URL');
     }
-    const res = await fetchFn(url);
-    if (!res.ok) {
-      throw new Error(`Failed to download fal video: ${res.status}`);
-    }
+    const data = await downloadBytes(fetchFn, url, 'fal video', 300_000);
 
     return {
-      data: Buffer.from(await res.arrayBuffer()),
+      data,
       provider: 'fal-ai',
       costEstimate: COST_PER_CLIP,
     };
@@ -49,12 +48,14 @@ export function createFalGenerateVideo(client: FalClient, fetchFn: typeof fetch 
 let configured = false;
 function realClient(): FalClient {
   if (!configured) {
-    fal.config({ credentials: process.env.FAL_KEY });
+    fal.config({ credentials: requireKey('FAL_KEY') });
     configured = true;
   }
-  return fal as unknown as FalClient;
+  return {
+    subscribe: (model, opts) => fal.subscribe(model, { ...opts, timeout: TIMEOUT_MS }),
+  };
 }
 
 export const falGenerateVideo = createFalGenerateVideo(
-  { subscribe: (model, opts) => realClient().subscribe(model, opts) },
+  { subscribe: async (model, opts) => realClient().subscribe(model, opts) },
 );

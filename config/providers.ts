@@ -11,7 +11,7 @@ import { falSwapFaceVideo, type SwapFaceVideoInput } from '@/lib/providers/fal-v
 import { runpodSwapFaceVideo } from '@/lib/providers/runpod-face';
 
 export const analyzeDocumentChain: ProviderChainEntry<{ text: string; instruction: string }, string>[] = [
-  { name: 'anthropic-claude-sonnet', kind: 'managed', run: anthropicAnalyzeDocument },
+  { name: 'anthropic-claude-haiku', kind: 'managed', run: anthropicAnalyzeDocument },
   // TODO acquire: OpenAI GPT fallback, OpenRouter cheap-text last resort — PRD §4.3.
   // Add entries here when those API keys are acquired; runChain (Task 7) needs no changes.
 ];
@@ -23,8 +23,8 @@ export const analyzeDocumentChain: ProviderChainEntry<{ text: string; instructio
 // clear "not configured" error, so the default managed path is unaffected and a forced-GPU call fails
 // usefully rather than cryptically.
 export const generateImageChain: ProviderChainEntry<GenerateImageInput, Buffer>[] = [
-  { name: 'gemini-2.5-flash-image', kind: 'managed', run: geminiGenerateImage },
-  { name: 'openai-gpt-image-1', kind: 'managed', run: openaiGenerateImage },
+  { name: 'gemini-3.1-flash-lite-image', kind: 'managed', run: geminiGenerateImage },
+  { name: 'openai-gpt-image-2.5-flare', kind: 'managed', run: openaiGenerateImage },
   // Hugging Face Inference (text-to-image) — a cheap managed fallback that also reaches open-weight
   // models (FLUX/SDXL). Inert without HF_TOKEN. Throws on edit requests (source image) so those fall
   // through to the edit-capable providers above. Sits before the per-second GPU lane.
@@ -65,9 +65,9 @@ export const swapFaceVideoChain: ProviderChainEntry<SwapFaceVideoInput, Buffer>[
 
 type CatalogEntry = { name: string; kind: 'managed' | 'gpu' | 'local'; configured: boolean };
 const configured = (name: string) => {
-  if (name === 'anthropic-claude-sonnet') return !!process.env.ANTHROPIC_API_KEY;
-  if (name === 'gemini-2.5-flash-image') return !!process.env.GEMINI_API_KEY;
-  if (name === 'openai-gpt-image-1' || name === 'openai-whisper') return !!process.env.OPENAI_API_KEY;
+  if (name === 'anthropic-claude-haiku') return !!process.env.ANTHROPIC_API_KEY;
+  if (name === 'gemini-3.1-flash-lite-image') return !!process.env.GEMINI_API_KEY;
+  if (name === 'openai-gpt-image-2.5-flare' || name === 'openai-whisper') return !!process.env.OPENAI_API_KEY;
   if (name === 'huggingface') return !!process.env.HF_TOKEN;
   if (name === 'runpod-comfyui-flux') return !!process.env.RUNPOD_API_KEY && !!process.env.RUNPOD_IMAGE_ENDPOINT_ID;
   if (name === 'runpod-facefusion') return !!process.env.RUNPOD_API_KEY && !!process.env.RUNPOD_FACE_ENDPOINT_ID;

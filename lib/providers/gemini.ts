@@ -1,10 +1,11 @@
 import { GoogleGenAI } from '@google/genai';
 import type { ProviderResult } from './types';
+import { requireKey } from './guard';
 
-// Flat per-image estimate, not derived from response usage: Gemini 2.5 Flash Image bills
-// $30/1M output tokens and a generated image is a fixed 1290 output tokens, so cost per
-// image is constant regardless of prompt length. Verified against ai.google.dev/gemini-api/docs/pricing.
-const COST_PER_IMAGE = 0.039;
+// Nano Banana 2 Lite: Google's named replacement for gemini-2.5-flash-image (shutdown March 15, 2027).
+const MODEL = 'gemini-3.1-flash-lite-image';
+// Flat 1K image price (ai.google.dev/gemini-api/docs/pricing). A heads-up estimate, not billing.
+const COST_PER_IMAGE = 0.0336;
 
 type GenerateContentClient = {
   models: { generateContent: (args: any) => Promise<any> };
@@ -22,27 +23,34 @@ export function createGeminiGenerateImage(client: GenerateContentClient) {
       ? [{ inlineData: input.sourceImage }, input.prompt]
       : input.prompt;
 
-    const response = await client.models.generateContent({
-      model: 'gemini-2.5-flash-image',
-      contents,
-    });
+    const response = await client.models.generateContent({ model: MODEL, contents });
 
-    const parts = response.candidates?.[0]?.content?.parts ?? [];
-    const imagePart = parts.find((p: any) => p.inlineData);
+    const candidate = response.candidates?.[0];
+    const parts: any[] = candidate?.content?.parts ?? [];
+    // Thinking models can return draft images marked `thought`; only the final one counts.
+    const imagePart = parts.find((p) => p.inlineData && !p.thought);
     if (!imagePart) {
-      throw new Error('Gemini response contained no image data');
+      const reason = response.promptFeedback?.blockReason ?? candidate?.finishReason;
+      const said = parts.map((p) => (p.thought ? '' : p.text ?? '')).join(' ').trim().slice(0, 200);
+      throw new Error(
+        `Gemini response contained no image data${reason ? ` (${reason})` : ''}${said ? `: ${said}` : ''}`
+      );
     }
 
     return {
       data: Buffer.from(imagePart.inlineData.data, 'base64'),
-      provider: 'gemini-2.5-flash-image',
+      provider: MODEL,
       costEstimate: COST_PER_IMAGE,
     };
   };
 }
 
+let cached: GoogleGenAI | undefined;
 function realClient(): GenerateContentClient {
-  return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) as unknown as GenerateContentClient;
+  cached ??= new GoogleGenAI({ apiKey: requireKey('GEMINI_API_KEY'), httpOptions: { timeout: 120_000 } });
+  return cached as unknown as GenerateContentClient;
 }
 
-export const geminiGenerateImage = createGeminiGenerateImage(realClient());
+export const geminiGenerateImage = createGeminiGenerateImage({
+  models: { generateContent: async (args) => realClient().models.generateContent(args) },
+});

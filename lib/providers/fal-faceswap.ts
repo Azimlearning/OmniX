@@ -1,15 +1,11 @@
 import { fal } from '@fal-ai/client';
 import type { ProviderResult } from './types';
+import { downloadBytes, falCall, requireKey, withTimeout } from './guard';
 
-// fal.ai face swap (P4 Stage B, ADR-019). NOTE — ASSUMED, NOT yet live-verified: research for the
-// current fal-ai/face-swap schema turned up no live, primary-source documentation (fal.ai's own
-// `/api` pages 404 without auth at research time), and the PRD's originally-cited fallback,
-// easel-ai/advanced-face-swap, is now confirmed DEPRECATED ("This model is no longer supported").
-// Implemented against the most consistent naming convention seen across fal's other still-active
-// image models (`base_image_url` for the target image, `swap_image_url` for the source face; output
-// `{ image: { url } }`, the shape fal uses consistently for single-image outputs). This MUST be
-// reconfirmed against the real, current API once the fal account is topped up — the exact field
-// names may need correction, exactly like RunPod's worker-output normaliser (ADR-017).
+// fal.ai face swap (P4 Stage B, ADR-019). WARNING: as of December 2026 fal no longer lists
+// fal-ai/face-swap (its model page redirects to the home page and the public model API returns "not
+// found"), and the request shape below was never confirmed live. A failed call reports this through
+// falCall. Replacing the model is a product decision.
 const COST_PER_SWAP = 0.02; // flat heads-up estimate (not billing) — fal's face-swap pricing wasn't confirmable either; same posture as other estimates.
 const MODEL = 'fal-ai/face-swap';
 
@@ -31,21 +27,18 @@ export function createFalSwapFace(client: FalClient, fetchFn: typeof fetch = fet
       client.upload(Buffer.from(input.targetImage.data, 'base64'), input.targetImage.mimeType),
     ]);
 
-    const result = await client.subscribe(MODEL, {
-      input: { base_image_url: baseImageUrl, swap_image_url: swapImageUrl },
-    });
+    const result = await falCall(MODEL, () =>
+      client.subscribe(MODEL, { input: { base_image_url: baseImageUrl, swap_image_url: swapImageUrl } })
+    );
 
     const url: string | undefined = result?.data?.image?.url ?? result?.image?.url;
     if (!url) {
       throw new Error('fal face-swap response contained no image URL');
     }
-    const res = await fetchFn(url);
-    if (!res.ok) {
-      throw new Error(`Failed to download fal face-swap result: ${res.status}`);
-    }
+    const data = await downloadBytes(fetchFn, url, 'fal face-swap result');
 
     return {
-      data: Buffer.from(await res.arrayBuffer()),
+      data,
       provider: 'fal-faceswap',
       costEstimate: COST_PER_SWAP,
     };
@@ -55,16 +48,17 @@ export function createFalSwapFace(client: FalClient, fetchFn: typeof fetch = fet
 let configured = false;
 function realClient(): FalClient {
   if (!configured) {
-    fal.config({ credentials: process.env.FAL_KEY });
+    fal.config({ credentials: requireKey('FAL_KEY') });
     configured = true;
   }
   return {
-    subscribe: (model, opts) => fal.subscribe(model, opts),
-    upload: async (data, mimeType) => fal.storage.upload(new File([new Uint8Array(data)], 'image', { type: mimeType })),
+    subscribe: (model, opts) => fal.subscribe(model, { ...opts, timeout: 180000 }),
+    upload: (data, mimeType) =>
+      withTimeout(fal.storage.upload(new File([new Uint8Array(data)], 'image', { type: mimeType })), 120_000, 'Upload to fal'),
   };
 }
 
 export const falSwapFace = createFalSwapFace({
-  subscribe: (model, opts) => realClient().subscribe(model, opts),
-  upload: (data, mimeType) => realClient().upload(data, mimeType),
+  subscribe: async (model, opts) => realClient().subscribe(model, opts),
+  upload: async (data, mimeType) => realClient().upload(data, mimeType),
 });

@@ -24,10 +24,12 @@ describe('createFalGenerateVideo', () => {
     expect(result.costEstimate).toBeGreaterThan(0);
   });
 
-  test('passes image_url for image→video when given', async () => {
+  test('uses the image-to-video endpoint when an image is given', async () => {
     let capturedInput: any;
+    let capturedModel = '';
     const fakeClient = {
-      subscribe: async (_m: string, opts: { input: any }) => {
+      subscribe: async (model: string, opts: { input: any }) => {
+        capturedModel = model;
         capturedInput = opts.input;
         return { data: { video: { url: 'https://fal.example/v.mp4' } } };
       },
@@ -36,6 +38,7 @@ describe('createFalGenerateVideo', () => {
 
     const generate = createFalGenerateVideo(fakeClient, fakeFetch);
     await generate({ prompt: 'make it move', imageUrl: 'https://img.example/x.png' });
+    expect(capturedModel).toBe('fal-ai/ltx-video/image-to-video');
     expect(capturedInput.image_url).toBe('https://img.example/x.png');
   });
 

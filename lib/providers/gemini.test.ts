@@ -14,7 +14,7 @@ describe('createGeminiGenerateImage', () => {
     const result = await generate({ prompt: 'a red fox' });
 
     expect(result.data).toEqual(Buffer.from('fake-png'));
-    expect(result.provider).toBe('gemini-2.5-flash-image');
+    expect(result.provider).toBe('gemini-3.1-flash-lite-image');
     expect(result.costEstimate).toBeGreaterThan(0);
   });
 

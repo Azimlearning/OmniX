@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { ImageOutput, requestImage, type ImageResult } from './imageRequest';
 
 export function GenerateSection() {
   const [prompt, setPrompt] = useState('');
   const [status, setStatus] = useState('');
-  const [imageBase64, setImageBase64] = useState('');
-  const [outputPath, setOutputPath] = useState('');
+  const [result, setResult] = useState<ImageResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [unrestricted, setUnrestricted] = useState(false);
 
@@ -17,29 +17,26 @@ export function GenerateSection() {
     }
     setIsLoading(true);
     setStatus('Generating…');
-    setImageBase64('');
-    setOutputPath('');
-    try {
-      const res = await fetch('/api/image/generate', {
+    setResult(null);
+    const text = prompt.trim();
+    const response = await requestImage(
+      '/api/image/generate',
+      {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // force:'gpu' routes to the rented Cloud-GPU lane (open-weight models) instead of the
         // managed APIs — fewer false refusals, billed per-second (P3.5/ADR-017).
-        body: JSON.stringify(unrestricted ? { prompt, force: 'gpu' } : { prompt }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
-        return;
-      }
-      setStatus(`Done (${data.job.provider}).`);
-      setImageBase64(data.imageBase64);
-      setOutputPath(data.job.output_path);
-    } catch (err) {
-      setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setIsLoading(false);
+        body: JSON.stringify(unrestricted ? { prompt: text, force: 'gpu' } : { prompt: text }),
+      },
+      text
+    );
+    if ('error' in response) {
+      setStatus(`Failed: ${response.error}`);
+    } else {
+      setStatus(`Done (${response.result.provider}).`);
+      setResult(response.result);
     }
+    setIsLoading(false);
   }
 
   return (
@@ -52,6 +49,7 @@ export function GenerateSection() {
         id="generate-prompt"
         className="w-full border p-2"
         rows={3}
+        maxLength={4000}
         placeholder="A red fox in the snow, high contrast, grainy film look"
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
@@ -66,19 +64,16 @@ export function GenerateSection() {
         <span>
           Use unrestricted (Cloud-GPU)
           <span className="block text-xs text-gray-500">
-            Routes to open-weight models on a rented GPU — fewer false refusals, billed per-second.
+            Routes to open-weight models on a rented GPU: fewer false refusals, billed per second.
             Requires <code>RUNPOD_API_KEY</code> + <code>RUNPOD_IMAGE_ENDPOINT_ID</code>.
           </span>
         </span>
       </label>
-      <button onClick={handleSubmit} disabled={isLoading}>
+      <button type="button" onClick={handleSubmit} disabled={isLoading}>
         {isLoading ? 'Generating…' : 'Generate'}
       </button>
-      {status && <p className="text-sm">{status}</p>}
-      {outputPath && <p className="text-xs text-gray-500">Saved to: {outputPath}</p>}
-      {imageBase64 && (
-        <img src={`data:image/png;base64,${imageBase64}`} alt={prompt} className="max-w-full border" />
-      )}
+      <p className="text-sm break-words" role="status">{status}</p>
+      {result && <ImageOutput result={result} />}
     </section>
   );
 }

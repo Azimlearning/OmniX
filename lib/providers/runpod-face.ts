@@ -2,6 +2,7 @@ import type { ProviderResult } from './types';
 import type { RunpodClient, RunpodOptions } from './runpod';
 import type { SwapFaceVideoInput } from './fal-video-faceswap';
 import { env } from '@/config/env';
+import { downloadBytes } from './guard';
 
 const PROVIDER = 'runpod-facefusion';
 const sleepDefault = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -33,9 +34,8 @@ export function createRunpodSwapFaceVideo(
           return { data: Buffer.from(output.video_base64, 'base64'), provider: PROVIDER, costEstimate: ((status.executionTime ?? 0) / 1000) * opts.ratePerSecond };
         }
         if (output?.video_url) {
-          const response = await fetchFn(output.video_url);
-          if (!response.ok) throw new Error(`Failed to download RunPod FaceFusion result: ${response.status}`);
-          return { data: Buffer.from(await response.arrayBuffer()), provider: PROVIDER, costEstimate: ((status.executionTime ?? 0) / 1000) * opts.ratePerSecond };
+          const data = await downloadBytes(fetchFn, output.video_url, 'RunPod FaceFusion result', 300_000);
+          return { data, provider: PROVIDER, costEstimate: ((status.executionTime ?? 0) / 1000) * opts.ratePerSecond };
         }
         throw new Error('RunPod FaceFusion output contained no video_url or video_base64');
       }
@@ -55,6 +55,7 @@ function realFaceClient(): RunpodClient {
   const call = async (path: string, init?: RequestInit) => {
     const res = await fetch(`https://api.runpod.ai/v2/${endpoint}${path}`, {
       ...init,
+      signal: AbortSignal.timeout(path === '/run' ? 120_000 : 30_000),
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', ...init?.headers },
     });
     if (!res.ok) throw new Error(`RunPod FaceFusion ${path} failed: ${res.status} ${await res.text()}`);

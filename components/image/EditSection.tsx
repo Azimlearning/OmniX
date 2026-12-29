@@ -1,15 +1,28 @@
 'use client';
 
 import { useState } from 'react';
+import { ImageOutput, requestImage, type ImageResult } from './imageRequest';
 import { Dropzone } from '@/components/tools/Dropzone';
 
 export function EditSection() {
   const [file, setFile] = useState<File | null>(null);
   const [prompt, setPrompt] = useState('');
   const [status, setStatus] = useState('');
-  const [imageBase64, setImageBase64] = useState('');
-  const [outputPath, setOutputPath] = useState('');
+  const [result, setResult] = useState<ImageResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  function choose(next: File | null) {
+    setResult(null);
+    const problem = !next
+      ? ''
+      : !['image/png', 'image/jpeg', 'image/webp'].includes(next.type)
+        ? 'Use a PNG, JPEG or WebP image.'
+        : next.size > 20 * 1024 * 1024
+          ? 'The image is larger than 20 MB. Choose a smaller one.'
+          : '';
+    setFile(problem ? null : next);
+    setStatus(problem);
+  }
 
   async function handleSubmit() {
     if (!file) {
@@ -22,35 +35,34 @@ export function EditSection() {
     }
     setIsLoading(true);
     setStatus('Editing…');
-    setImageBase64('');
-    setOutputPath('');
-    try {
-      const formData = new FormData();
-      formData.append('image', file);
-      formData.append('prompt', prompt);
-      const res = await fetch('/api/image/edit', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
-        return;
-      }
-      setStatus(`Done (${data.job.provider}).`);
-      setImageBase64(data.imageBase64);
-      setOutputPath(data.job.output_path);
-    } catch (err) {
-      setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setIsLoading(false);
+    setResult(null);
+    const text = prompt.trim();
+    const formData = new FormData();
+    formData.append('image', file);
+    formData.append('prompt', text);
+    const response = await requestImage('/api/image/edit', { method: 'POST', body: formData }, text);
+    if ('error' in response) {
+      setStatus(`Failed: ${response.error}`);
+    } else {
+      setStatus(`Done (${response.result.provider}).`);
+      setResult(response.result);
     }
+    setIsLoading(false);
   }
 
   return (
     <section className="tool-panel space-y-3">
       <h2 className="text-lg font-medium">Edit Image</h2>
       <p className="text-xs text-gray-500">
-        Inpainting, background removal, object swap/removal, style transfer — describe the edit you want.
+        Inpainting, background removal, object swap/removal, style transfer: describe the edit you want. PNG, JPEG or WebP, up to 20 MB. Your image is sent to an AI provider.
       </p>
-      <Dropzone accept="image/*" disabled={isLoading} onFilesSelected={(files) => setFile(files[0] ?? null)}>
+      <Dropzone
+        label="Select an image"
+        hint="or drop it here"
+        accept="image/png,image/jpeg,image/webp"
+        disabled={isLoading}
+        onFilesSelected={(files) => choose(files[0] ?? null)}
+      >
         {file && <p className="text-xs text-gray-500">Selected: {file.name}</p>}
       </Dropzone>
       <label htmlFor="edit-prompt" className="block text-sm font-medium">
@@ -60,18 +72,16 @@ export function EditSection() {
         id="edit-prompt"
         className="w-full border p-2"
         rows={3}
+        maxLength={4000}
         placeholder="Remove the background and replace it with a beach scene"
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
       />
-      <button onClick={handleSubmit} disabled={isLoading}>
+      <button type="button" onClick={handleSubmit} disabled={isLoading}>
         {isLoading ? 'Editing…' : 'Edit'}
       </button>
-      {status && <p className="text-sm">{status}</p>}
-      {outputPath && <p className="text-xs text-gray-500">Saved to: {outputPath}</p>}
-      {imageBase64 && (
-        <img src={`data:image/png;base64,${imageBase64}`} alt={prompt} className="max-w-full border" />
-      )}
+      <p className="text-sm break-words" role="status">{status}</p>
+      {result && <ImageOutput result={result} />}
     </section>
   );
 }

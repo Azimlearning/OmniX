@@ -43,6 +43,7 @@ function ImageLayerNode({
   onChange,
   registerNodeRef,
   maskMode,
+  draggable,
   onMaskStroke,
 }: {
   layer: ImageLayer;
@@ -51,27 +52,77 @@ function ImageLayerNode({
   onChange: (attrs: Partial<ImageLayer>) => void;
   registerNodeRef: (node: Konva.Group | null) => void;
   maskMode: boolean;
+  draggable: boolean;
   onMaskStroke: (points: number[]) => void;
 }) {
   const [img] = useImage(layer.src, 'anonymous');
   const imgRef = useRef<Konva.Image | null>(null);
   const groupRef = useRef<Konva.Group | null>(null);
   const drawing = useRef<number[] | null>(null);
+  const [draft, setDraft] = useState<number[] | null>(null);
 
+  const { brightness, contrast, grayscale, blurRadius } = layer.filters;
+  // Cache at export resolution (the canvas saves at 2x), otherwise cached layers come out soft.
+  const cacheRatio = Math.min(4, 2 * Math.max(1, Math.abs(layer.scaleX), Math.abs(layer.scaleY)));
+  const erased = layer.maskStrokes.length > 0 || draft !== null;
+
+  // Filters are expensive, so the image is only re-cached when they change, not on every eraser move.
   useEffect(() => {
     const node = imgRef.current;
     if (!node || !img) return;
-    node.cache();
+    node.clearCache();
+    if (grayscale || brightness !== 0 || contrast !== 0 || blurRadius > 0) node.cache({ pixelRatio: cacheRatio });
     node.getLayer()?.batchDraw();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [img, layer.filters.brightness, layer.filters.contrast, layer.filters.grayscale, layer.filters.blurRadius]);
+  }, [img, brightness, contrast, grayscale, blurRadius, cacheRatio, layer.width, layer.height]);
+
+  // The eraser punches holes with "destination-out". Without its own cache the group would share the
+  // canvas layer and erase the background and every layer underneath as well. Runs after the effect above.
+  useEffect(() => {
+    const group = groupRef.current;
+    if (!group || !img) return;
+    group.clearCache();
+    if (erased) group.cache({ x: 0, y: 0, width: layer.width, height: layer.height, pixelRatio: cacheRatio });
+    group.getLayer()?.batchDraw();
+  }, [img, brightness, contrast, grayscale, blurRadius, cacheRatio, erased, layer.maskStrokes, draft, isSelected, maskMode, layer.width, layer.height]);
 
   const filterList = [
-    layer.filters.grayscale ? Konva.Filters.Grayscale : null,
-    layer.filters.brightness !== 0 ? Konva.Filters.Brighten : null,
-    layer.filters.contrast !== 0 ? Konva.Filters.Contrast : null,
-    layer.filters.blurRadius > 0 ? Konva.Filters.Blur : null,
+    grayscale ? Konva.Filters.Grayscale : null,
+    brightness !== 0 ? Konva.Filters.Brighten : null,
+    contrast !== 0 ? Konva.Filters.Contrast : null,
+    blurRadius > 0 ? Konva.Filters.Blur : null,
   ].filter((f): f is typeof Konva.Filters.Blur => f !== null);
+
+  function pointerInImage(): { x: number; y: number } | null {
+    const pos = groupRef.current?.getStage()?.getPointerPosition();
+    const transform = groupRef.current?.getAbsoluteTransform().copy().invert();
+    return pos && transform ? transform.point(pos) : null;
+  }
+
+  function finishStroke() {
+    const points = drawing.current;
+    if (!points) return;
+    drawing.current = null;
+    setDraft(null);
+    // A single click still erases a dot.
+    if (points.length >= 2) onMaskStroke(points.length >= 4 ? points : [...points, ...points]);
+  }
+
+  // The pointer can be released outside the image or the canvas.
+  const finishRef = useRef(finishStroke);
+  useEffect(() => {
+    finishRef.current = finishStroke;
+  });
+  useEffect(() => {
+    const finish = () => finishRef.current();
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    return () => {
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+    };
+  }, []);
+
+  const strokes = draft ? [...layer.maskStrokes, draft] : layer.maskStrokes;
 
   return (
     <Group
@@ -84,7 +135,7 @@ function ImageLayerNode({
       rotation={layer.rotation}
       scaleX={layer.scaleX}
       scaleY={layer.scaleY}
-      draggable={!maskMode}
+      draggable={draggable}
       onClick={onSelect}
       onTap={onSelect}
       onDragEnd={(e) => onChange({ x: e.target.x(), y: e.target.y() })}
@@ -99,25 +150,19 @@ function ImageLayerNode({
           scaleY: node.scaleY(),
         });
       }}
-      onMouseDown={(e) => {
+      onPointerDown={() => {
         if (!maskMode) return;
-        const pos = e.target.getStage()?.getRelativePointerPosition();
-        const local = imgRef.current?.getAbsoluteTransform().copy().invert();
-        const p = local && pos ? local.point(pos) : pos;
-        drawing.current = p ? [p.x, p.y] : [];
+        const p = pointerInImage();
+        if (!p) return;
+        drawing.current = [p.x, p.y];
+        setDraft([p.x, p.y, p.x, p.y]);
       }}
-      onMouseMove={(e) => {
+      onPointerMove={() => {
         if (!maskMode || !drawing.current) return;
-        const pos = e.target.getStage()?.getRelativePointerPosition();
-        const local = imgRef.current?.getAbsoluteTransform().copy().invert();
-        const p = local && pos ? local.point(pos) : pos;
-        if (p) drawing.current.push(p.x, p.y);
-        imgRef.current?.getLayer()?.batchDraw();
-      }}
-      onMouseUp={() => {
-        if (!maskMode || !drawing.current) return;
-        if (drawing.current.length >= 4) onMaskStroke(drawing.current);
-        drawing.current = null;
+        const p = pointerInImage();
+        if (!p) return;
+        drawing.current.push(p.x, p.y);
+        setDraft([...drawing.current]);
       }}
     >
       <KonvaImage
@@ -128,14 +173,16 @@ function ImageLayerNode({
         width={layer.width}
         height={layer.height}
         filters={filterList}
-        brightness={layer.filters.brightness}
-        contrast={layer.filters.contrast}
-        blurRadius={layer.filters.blurRadius}
+        brightness={brightness}
+        contrast={contrast}
+        blurRadius={blurRadius * cacheRatio}
       />
-      {layer.maskStrokes.map((pts, i) => (
+      {strokes.map((pts, i) => (
         <Line key={i} points={pts} stroke="black" strokeWidth={24} lineCap="round" lineJoin="round" globalCompositeOperation="destination-out" />
       ))}
-      {isSelected && <Rect width={layer.width} height={layer.height} stroke="#2563eb" strokeWidth={1} listening={false} />}
+      {isSelected && !maskMode && (
+        <Rect width={layer.width} height={layer.height} stroke="#2563eb" strokeWidth={1} listening={false} />
+      )}
     </Group>
   );
 }
@@ -153,6 +200,8 @@ export default function ManualCanvas() {
   const stageRef = useRef<Konva.Stage | null>(null);
   const trRef = useRef<Konva.Transformer | null>(null);
   const nodeRefs = useRef<Map<string, Konva.Node>>(new Map());
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cropStart = useRef<{ x: number; y: number } | null>(null);
 
   const selected = layers.find((l) => l.id === selectedId) ?? null;
 
@@ -166,14 +215,29 @@ export default function ManualCanvas() {
       tr.nodes([]);
     }
     tr.getLayer()?.batchDraw();
-  }, [selectedId, layers]);
+    // The transformer is unmounted while erasing or cropping, so re-attach when it comes back.
+  }, [selectedId, layers, maskMode, cropMode]);
+
+  useEffect(() => {
+    const stop = () => {
+      cropStart.current = null;
+    };
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    return () => {
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+  }, []);
 
   function updateLayer(id: string, attrs: Partial<AnyLayer>) {
     setLayers((ls) => ls.map((l) => (l.id === id ? ({ ...l, ...attrs } as AnyLayer) : l)));
   }
 
   function addImageLayer(file: File) {
+    setStatus('');
     const reader = new FileReader();
+    reader.onerror = () => setStatus(`Could not read ${file.name}.`);
     reader.onload = () => {
       const src = reader.result as string;
       const img = new window.Image();
@@ -199,6 +263,7 @@ export default function ManualCanvas() {
         setLayers((ls) => [...ls, layer]);
         setSelectedId(layer.id);
       };
+      img.onerror = () => setStatus(`${file.name} is not an image this browser can open.`);
       img.src = src;
     };
     reader.readAsDataURL(file);
@@ -225,6 +290,59 @@ export default function ManualCanvas() {
     if (!selectedId) return;
     setLayers((ls) => ls.filter((l) => l.id !== selectedId));
     setSelectedId(null);
+    setMaskMode(false);
+  }
+
+  function selectLayer(id: string) {
+    setSelectedId(id);
+    if (layers.find((l) => l.id === id)?.type !== 'image') setMaskMode(false);
+  }
+
+  function toggleCrop() {
+    setCropMode((m) => !m);
+    setMaskMode(false);
+    // Start with the whole canvas so the crop can also be set from the number fields.
+    setCropRect(cropMode ? null : { x: 0, y: 0, ...canvasSize });
+  }
+
+  function handleCanvasKey(e: React.KeyboardEvent) {
+    if (e.key === 'Escape') {
+      setSelectedId(null);
+      setMaskMode(false);
+      setCropMode(false);
+      setCropRect(null);
+      return;
+    }
+    if (!selected) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      deleteSelected();
+      return;
+    }
+    const step = e.shiftKey ? 10 : 1;
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const move = moves[e.key];
+    if (move) {
+      e.preventDefault();
+      updateLayer(selected.id, { x: selected.x + move[0], y: selected.y + move[1] });
+    }
+  }
+
+  // The crop rectangle may be dragged in any direction and past the edges of the canvas.
+  function cropArea() {
+    if (!cropRect) return null;
+    const left = Math.max(0, Math.min(cropRect.x, cropRect.x + cropRect.width));
+    const top = Math.max(0, Math.min(cropRect.y, cropRect.y + cropRect.height));
+    const right = Math.min(canvasSize.width, Math.max(cropRect.x, cropRect.x + cropRect.width));
+    const bottom = Math.min(canvasSize.height, Math.max(cropRect.y, cropRect.y + cropRect.height));
+    const width = Math.round(right - left);
+    const height = Math.round(bottom - top);
+    return width >= 10 && height >= 10 ? { x: left, y: top, width, height } : null;
   }
 
   function reorderSelected(direction: 'forward' | 'backward') {
@@ -250,36 +368,67 @@ export default function ManualCanvas() {
   );
 
   function applyCrop() {
-    if (!cropRect) return;
-    const { x, y, width, height } = cropRect;
-    setLayers((ls) => ls.map((l) => ({ ...l, x: l.x - x, y: l.y - y })));
-    setCanvasSize({ width: Math.round(width), height: Math.round(height) });
+    const area = cropArea();
+    if (!area) {
+      setStatus('The crop area must be at least 10 by 10 pixels.');
+      return;
+    }
+    setStatus('');
+    setLayers((ls) => ls.map((l) => ({ ...l, x: l.x - area.x, y: l.y - area.y })));
+    setCanvasSize({ width: area.width, height: area.height });
     setCropRect(null);
     setCropMode(false);
   }
 
-  async function handleSave() {
+  // Render the canvas without any editing guides.
+  async function exportPng(): Promise<string | null> {
     const stage = stageRef.current;
-    if (!stage) return;
+    if (!stage) return null;
+    const previous = selectedId;
+    setSelectedId(null);
+    setCropMode(false);
+    setCropRect(null);
+    await new Promise((r) => setTimeout(r, 50)); // let the guides detach before export
+    const dataUrl = stage.toDataURL({ pixelRatio: 2, mimeType: 'image/png' });
+    setSelectedId(previous);
+    return dataUrl;
+  }
+
+  async function handleDownload() {
+    const dataUrl = await exportPng();
+    if (!dataUrl) return;
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = 'omnix-canvas.png';
+    link.click();
+  }
+
+  async function handleSave() {
     setIsSaving(true);
     setStatus('Saving…');
     try {
-      setSelectedId(null);
-      await new Promise((r) => setTimeout(r, 50)); // let the transformer detach before export
-      const dataUrl = stage.toDataURL({ pixelRatio: 2, mimeType: 'image/png' });
+      const dataUrl = await exportPng();
+      if (!dataUrl) {
+        setStatus('The canvas is not ready yet.');
+        return;
+      }
       const res = await fetch('/api/image/save-canvas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imageBase64: dataUrl.split(',')[1] }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
+        const reason =
+          res.status === 413
+            ? 'The canvas is too large for the server.'
+            : data?.job?.error ?? data?.error ?? `The server answered with status ${res.status}.`;
+        setStatus(`Save failed: ${reason} You can still download the PNG.`);
         return;
       }
       setStatus(`Saved to ${data.job.output_path}`);
     } catch (err) {
-      setStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      setStatus(`Save failed: ${err instanceof Error ? err.message : String(err)}. You can still download the PNG.`);
     } finally {
       setIsSaving(false);
     }
@@ -289,23 +438,28 @@ export default function ManualCanvas() {
     <section className="space-y-3 border-t pt-6">
       <h2 className="text-lg font-medium">Manual Editor</h2>
       <p className="text-xs text-gray-500">
-        Layers, crop, resize/rotate (drag handles), filters, an eraser mask, and text — all in the browser, no AI call.
+        Layers, crop, resize and rotate, filters, an eraser and text. Everything stays in your browser until you save, and no AI is used.
       </p>
 
       <div className="flex flex-wrap gap-2 items-center">
-        <label className="px-3 py-1 rounded border text-sm bg-white cursor-pointer">
+        <button
+          type="button"
+          className="px-3 py-1 rounded border text-sm bg-white"
+          onClick={() => fileInputRef.current?.click()}
+        >
           Add Image
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) addImageLayer(f);
-              e.target.value = '';
-            }}
-          />
-        </label>
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) addImageLayer(f);
+            e.target.value = '';
+          }}
+        />
         <button type="button" className="px-3 py-1 rounded border text-sm bg-white" onClick={addTextLayer}>
           Add Text
         </button>
@@ -336,13 +490,10 @@ export default function ManualCanvas() {
         <button
           type="button"
           className={`px-3 py-1 rounded border text-sm ${cropMode ? 'bg-blue-600 text-white' : 'bg-white'}`}
-          onClick={() => {
-            setCropMode((m) => !m);
-            setMaskMode(false);
-            setCropRect(null);
-          }}
+          onClick={toggleCrop}
+          aria-pressed={cropMode}
         >
-          {cropMode ? 'Cropping… drag a rect, then Apply' : 'Crop'}
+          {cropMode ? 'Cropping: drag a rectangle, then apply' : 'Crop'}
         </button>
         {cropMode && cropRect && (
           <button type="button" className="px-3 py-1 rounded border text-sm bg-green-600 text-white" onClick={applyCrop}>
@@ -355,7 +506,9 @@ export default function ManualCanvas() {
           onClick={() => {
             setMaskMode((m) => !m);
             setCropMode(false);
+            setCropRect(null);
           }}
+          aria-pressed={maskMode}
           disabled={!selected || selected.type !== 'image'}
         >
           {maskMode ? 'Erasing… drag on the image' : 'Eraser (mask)'}
@@ -368,7 +521,75 @@ export default function ManualCanvas() {
         >
           {isSaving ? 'Saving…' : 'Save'}
         </button>
+        <button type="button" className="px-3 py-1 rounded border text-sm bg-white" onClick={handleDownload}>
+          Download PNG
+        </button>
       </div>
+
+      {cropMode && cropRect && (
+        <fieldset className="flex flex-wrap gap-4 border rounded p-3 text-sm">
+          <legend>Crop area in pixels</legend>
+          {(['x', 'y', 'width', 'height'] as const).map((key) => (
+            <label key={key} className="flex items-center gap-2 capitalize">
+              {key}
+              <input
+                type="number"
+                className="border p-1 w-20"
+                value={Math.round(cropRect[key])}
+                onChange={(e) => setCropRect({ ...cropRect, [key]: Number(e.target.value) })}
+              />
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      {layers.length === 0 ? (
+        <p className="text-sm text-gray-500">The canvas is empty. Add an image or some text to start.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2 text-sm" aria-label="Layers, bottom first">
+          {layers.map((layer, i) => (
+            <li key={layer.id}>
+              <button
+                type="button"
+                className={`px-2 py-1 rounded border ${layer.id === selectedId ? 'bg-blue-600 text-white' : 'bg-white'}`}
+                aria-pressed={layer.id === selectedId}
+                onClick={() => selectLayer(layer.id)}
+              >
+                {i + 1}. {layer.type === 'image' ? 'Image' : `Text: ${layer.text.slice(0, 20)}`}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {selected && (
+        <div className="flex flex-wrap gap-4 items-center text-sm">
+          <label className="flex items-center gap-2">
+            Scale %
+            <input
+              type="number"
+              className="border p-1 w-20"
+              min={5}
+              value={Math.round(selected.scaleX * 100)}
+              onChange={(e) => {
+                const next = Number(e.target.value) / 100;
+                if (next > 0 && selected.scaleX !== 0) {
+                  updateLayer(selected.id, { scaleX: next, scaleY: selected.scaleY * (next / selected.scaleX) });
+                }
+              }}
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            Rotation
+            <input
+              type="number"
+              className="border p-1 w-20"
+              value={Math.round(selected.rotation)}
+              onChange={(e) => updateLayer(selected.id, { rotation: Number(e.target.value) })}
+            />
+          </label>
+        </div>
+      )}
 
       {selected?.type === 'image' && (
         <div className="flex flex-wrap gap-4 items-center border rounded p-3 text-sm">
@@ -428,6 +649,7 @@ export default function ManualCanvas() {
         <div className="flex flex-wrap gap-4 items-center border rounded p-3 text-sm">
           <input
             className="border p-1"
+            aria-label="Text"
             value={selected.text}
             onChange={(e) => updateLayer(selected.id, { text: e.target.value })}
           />
@@ -451,21 +673,35 @@ export default function ManualCanvas() {
         </div>
       )}
 
-      <div className="border inline-block">
+      <div
+        className="border inline-block max-w-full overflow-auto"
+        tabIndex={0}
+        role="group"
+        aria-label="Canvas. Arrow keys move the selected layer, Delete removes it, Escape deselects."
+        // Konva cancels the browser's default on pointer down, so focus the canvas by hand.
+        onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
+        onKeyDown={handleCanvasKey}
+      >
         <Stage
           ref={stageRef}
           width={canvasSize.width}
           height={canvasSize.height}
-          onMouseDown={(e) => {
-            if (e.target === e.target.getStage()) setSelectedId(null);
+          onPointerDown={(e) => {
+            if (e.target === e.target.getStage()) {
+              setSelectedId(null);
+              setMaskMode(false);
+            }
             if (!cropMode) return;
             const pos = e.target.getStage()?.getPointerPosition();
-            if (pos) setCropRect({ x: pos.x, y: pos.y, width: 0, height: 0 });
+            if (!pos) return;
+            cropStart.current = pos;
+            setCropRect({ x: pos.x, y: pos.y, width: 0, height: 0 });
           }}
-          onMouseMove={(e) => {
-            if (!cropMode || !cropRect) return;
+          onPointerMove={(e) => {
+            const start = cropStart.current;
+            if (!cropMode || !start) return;
             const pos = e.target.getStage()?.getPointerPosition();
-            if (pos) setCropRect((r) => (r ? { ...r, width: pos.x - r.x, height: pos.y - r.y } : r));
+            if (pos) setCropRect({ x: start.x, y: start.y, width: pos.x - start.x, height: pos.y - start.y });
           }}
         >
           <Layer>
@@ -476,13 +712,14 @@ export default function ManualCanvas() {
                   key={layer.id}
                   layer={layer}
                   isSelected={layer.id === selectedId}
-                  onSelect={() => setSelectedId(layer.id)}
+                  onSelect={() => selectLayer(layer.id)}
                   onChange={(attrs) => updateLayer(layer.id, attrs)}
                   registerNodeRef={(node) => {
                     if (node) nodeRefs.current.set(layer.id, node);
                     else nodeRefs.current.delete(layer.id);
                   }}
                   maskMode={maskMode && layer.id === selectedId}
+                  draggable={!cropMode && !(maskMode && layer.id === selectedId)}
                   onMaskStroke={(points) => onMaskStroke(layer.id, points)}
                 />
               ) : (
@@ -500,9 +737,9 @@ export default function ManualCanvas() {
                   rotation={layer.rotation}
                   scaleX={layer.scaleX}
                   scaleY={layer.scaleY}
-                  draggable
-                  onClick={() => setSelectedId(layer.id)}
-                  onTap={() => setSelectedId(layer.id)}
+                  draggable={!cropMode}
+                  onClick={() => selectLayer(layer.id)}
+                  onTap={() => selectLayer(layer.id)}
                   onDblClick={() => {
                     const next = window.prompt('Edit text', layer.text);
                     if (next !== null) updateLayer(layer.id, { text: next });
@@ -521,7 +758,7 @@ export default function ManualCanvas() {
                 />
               )
             )}
-            {!maskMode && <Transformer ref={trRef} />}
+            {!maskMode && !cropMode && <Transformer ref={trRef} />}
             {cropMode && cropRect && (
               <Rect
                 x={cropRect.x}
@@ -536,7 +773,7 @@ export default function ManualCanvas() {
           </Layer>
         </Stage>
       </div>
-      <p className="text-sm">{status}</p>
+      <p className="text-sm break-words" role="status">{status}</p>
     </section>
   );
 }

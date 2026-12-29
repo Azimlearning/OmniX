@@ -1,6 +1,7 @@
 import type { ProviderResult } from './types';
 import type { GenerateImageInput } from './gemini';
 import { env } from '@/config/env';
+import { downloadBytes } from './guard';
 
 // RunPod Serverless GPU lane (P3.5, ADR-017/ADR-020). This is the rented-GPU "unrestricted" provider:
 // it runs FLUX.1-schnell via the official `runpod/worker-comfyui` Docker image (deploy tag
@@ -77,9 +78,7 @@ async function outputToBuffer(output: unknown, fetchFn: typeof fetch): Promise<B
     throw new Error('RunPod worker-comfyui output contained no image (expected output.images[0].data)');
   }
   if (first.type === 's3_url') {
-    const res = await fetchFn(first.data);
-    if (!res.ok) throw new Error(`Failed to download RunPod image: ${res.status}`);
-    return Buffer.from(await res.arrayBuffer());
+    return downloadBytes(fetchFn, first.data, 'RunPod image');
   }
   return Buffer.from(first.data, 'base64');
 }
@@ -136,6 +135,7 @@ function realClient(): RunpodClient {
     }
     const res = await fetch(`${base}/${endpoint}${path}`, {
       ...init,
+      signal: AbortSignal.timeout(30_000),
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', ...init?.headers },
     });
     if (!res.ok) throw new Error(`RunPod ${path} failed: ${res.status} ${await res.text()}`);

@@ -13,7 +13,7 @@ describe('createOpenAIGenerateImage', () => {
     const result = await generate({ prompt: 'a red fox' });
 
     expect(result.data).toEqual(Buffer.from('fake-png'));
-    expect(result.provider).toBe('openai-gpt-image-1');
+    expect(result.provider).toBe('openai-gpt-image-2.5-flare');
     expect(result.costEstimate).toBeGreaterThan(0);
   });
 

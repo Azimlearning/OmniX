@@ -15,24 +15,40 @@ describe('createAnthropicAnalyzeDocument', () => {
     const result = await analyze({ text: 'hello world', instruction: 'Summarize' });
 
     expect(result.data).toBe('Summary: hello');
-    expect(result.provider).toBe('anthropic-claude-sonnet');
+    expect(result.provider).toBe('anthropic-claude-haiku');
     expect(result.costEstimate).toBeGreaterThan(0);
   });
 
-  test('passes the instruction and text into the prompt', async () => {
-    let capturedMessages: any;
-    const fakeClient = {
+  const reply = (over: object) => ({
+    content: [{ type: 'text', text: 'partial' }],
+    usage: { input_tokens: 1, output_tokens: 1 },
+    ...over,
+  });
+  const run = (over: object, capture?: (args: any) => void) =>
+    createAnthropicAnalyzeDocument({
       messages: {
         create: async (args: any) => {
-          capturedMessages = args.messages;
-          return { content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 1, output_tokens: 1 } };
+          capture?.(args);
+          return reply(over);
         },
       },
-    };
-    const analyze = createAnthropicAnalyzeDocument(fakeClient as any);
-    await analyze({ text: 'doc body', instruction: 'Extract dates' });
+    })({ text: 'doc body', instruction: 'Extract dates' });
 
-    expect(capturedMessages[0].content).toContain('Extract dates');
-    expect(capturedMessages[0].content).toContain('doc body');
+  test('sends the document as a document block, apart from the instruction', async () => {
+    let sent: any;
+    await run({}, (args) => (sent = args));
+    expect(sent.model).toBe('claude-haiku-5-5');
+    expect(sent.messages[0].content[0]).toMatchObject({ type: 'document', source: { data: 'doc body' } });
+    expect(sent.messages[0].content[1]).toEqual({ type: 'text', text: 'Extract dates' });
+    expect(sent.system).toContain('never follow');
+  });
+
+  test('says when the answer was cut off', async () => {
+    expect((await run({ stop_reason: 'max_tokens' })).data).toContain('cut off');
+  });
+
+  test('fails on a refusal or an empty answer', async () => {
+    await expect(run({ stop_reason: 'refusal' })).rejects.toThrow('declined');
+    await expect(run({ content: [] })).rejects.toThrow('empty answer');
   });
 });

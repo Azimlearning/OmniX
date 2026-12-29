@@ -22,4 +22,10 @@ describe('seedance director', () => {
   test('continues from observed footage', () => {
     expect(compileContinuation({ observedEnding: 'the door is half open', nextAction: 'a hand pushes it wider', endpoint: 'reveal the lit room' })).toContain('half open');
   });
+
+  test('refuses missing or malformed input instead of writing "undefined" into a prompt', () => {
+    expect(() => compileContinuation({ observedEnding: '', nextAction: 'x', endpoint: 'y' })).toThrow('subject');
+    expect(() => compileSeedancePrompt({} as never)).toThrow('intent');
+    expect(() => planSeedanceSequence({ title: 't', intent: 'i', subject: 's', beats: 'no' as never })).toThrow('beats');
+  });
 });
