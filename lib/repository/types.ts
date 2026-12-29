@@ -1,3 +1,4 @@
+import type { ApiCallInput } from '@/lib/db/api-calls';
 import type { Job, JobStatus, JobSummary, Module } from '@/lib/db/jobs';
 
 export interface CreateJobInput {
@@ -21,4 +22,5 @@ export interface JobRepository {
   updateStatus(id: string, status: JobStatus, fields?: UpdateJobInput): Promise<Job>;
   list(limit?: number): Promise<Job[]>;
   summary(): Promise<JobSummary>;
+  recordApiCall(call: ApiCallInput): Promise<void>;
 }

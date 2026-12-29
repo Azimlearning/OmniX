@@ -40,6 +40,24 @@ describe('runChain', () => {
   });
 });
 
+describe('runChain onAttempt', () => {
+  test('reports failed attempts and the winner, in order', async () => {
+    const seen: unknown[] = [];
+    await runChain<string, string>(
+      [
+        { name: 'a', kind: 'managed', run: async () => { throw new Error('nope'); } },
+        { name: 'b', kind: 'managed', run: async (data) => ({ data, provider: 'b:model', costEstimate: 0.02 }) },
+      ],
+      'hi',
+      { onAttempt: (attempt) => { seen.push(attempt); } }
+    );
+    expect(seen).toEqual([
+      { provider: 'a', success: false },
+      { provider: 'b:model', success: true, costEstimate: 0.02 },
+    ]);
+  });
+});
+
 describe('filterChainByForce', () => {
   const chain: ProviderChainEntry<string, string>[] = [
     { name: 'managed-1', kind: 'managed', run: async (i) => ({ data: i, provider: 'managed-1', costEstimate: 0 }) },

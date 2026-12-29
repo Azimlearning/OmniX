@@ -2,6 +2,7 @@ import { describe, test, expect } from 'bun:test';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Database } from 'bun:sqlite';
+import { recordApiCall } from './api-calls';
 import { createJob, getJob, getJobSummary, listJobs, updateJobStatus } from './jobs';
 
 function freshDb(): Database {
@@ -67,5 +68,19 @@ describe('dashboard reads', () => {
     expect(summary.totalCost).toBe(0.02);
     expect(summary.byModule).toEqual(expect.arrayContaining([expect.objectContaining({ module: 'image', cost: 0.02 })]));
     expect(summary.byProvider).toEqual(expect.arrayContaining([expect.objectContaining({ provider: 'gemini', jobs: 1 })]));
+  });
+});
+
+describe('recordApiCall', () => {
+  test('stores failed and successful attempts against the job', () => {
+    const db = freshDb();
+    const job = createJob(db, { module: 'image', type: 'generate' });
+    recordApiCall(db, { jobId: job.id, provider: 'gemini', fn: 'image.generate', success: false });
+    recordApiCall(db, { jobId: job.id, provider: 'openai', fn: 'image.generate', success: true, costEstimate: 0.011 });
+    const rows = db.prepare('SELECT provider, success, cost_estimate FROM api_calls WHERE job_id = ? ORDER BY rowid').all(job.id);
+    expect(rows).toEqual([
+      { provider: 'gemini', success: 0, cost_estimate: null },
+      { provider: 'openai', success: 1, cost_estimate: 0.011 },
+    ]);
   });
 });

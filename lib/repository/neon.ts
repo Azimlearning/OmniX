@@ -57,5 +57,11 @@ export function createNeonJobRepository(connectionString: string): JobRepository
         byProvider: providers.map((row) => ({ provider: String((row as Row).provider), jobs: Number((row as Row).jobs), cost: Number((row as Row).cost) })),
       } satisfies JobSummary;
     },
+    async recordApiCall(call) {
+      await sql.query(
+        'INSERT INTO api_calls (id, job_id, provider, function, cost_estimate, success) VALUES ($1, $2, $3, $4, $5, $6)',
+        [randomUUID(), call.jobId, call.provider, call.fn, call.costEstimate ?? null, call.success]
+      );
+    },
   };
 }

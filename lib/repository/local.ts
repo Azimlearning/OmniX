@@ -1,3 +1,4 @@
+import { recordApiCall } from '@/lib/db/api-calls';
 import { createJob, getJob, getJobSummary, listJobs, updateJobStatus } from '@/lib/db/jobs';
 import type { SqliteDatabase } from '@/lib/db/types';
 import type { JobRepository } from './types';
@@ -23,6 +24,9 @@ export function createLocalJobRepository(db: SqliteDatabase): JobRepository {
     },
     async summary() {
       return getJobSummary(db);
+    },
+    async recordApiCall(call) {
+      recordApiCall(db, call);
     },
   };
 }

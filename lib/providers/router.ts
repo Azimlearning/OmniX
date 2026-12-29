@@ -25,17 +25,29 @@ export class AllProvidersFailedError extends Error {
   }
 }
 
+export interface ProviderAttempt {
+  provider: string;
+  success: boolean;
+  costEstimate?: number;
+}
+
 export async function runChain<TInput, TOutput>(
   chain: ProviderChainEntry<TInput, TOutput>[],
-  input: TInput
+  input: TInput,
+  opts: { onAttempt?: (attempt: ProviderAttempt) => void | Promise<void> } = {}
 ): Promise<ProviderResult<TOutput>> {
   const attempts: { name: string; error: string }[] = [];
   for (const entry of chain) {
+    let result: ProviderResult<TOutput>;
     try {
-      return await entry.run(input);
+      result = await entry.run(input);
     } catch (err) {
+      await opts.onAttempt?.({ provider: entry.name, success: false });
       attempts.push({ name: entry.name, error: err instanceof Error ? err.message : String(err) });
+      continue;
     }
+    await opts.onAttempt?.({ provider: result.provider, success: true, costEstimate: result.costEstimate });
+    return result;
   }
   throw new AllProvidersFailedError(attempts);
 }
