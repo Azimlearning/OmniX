@@ -1,15 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { pollJob, readJson, type JobRow } from '@/lib/video/poll-client';
+import { DownloadLink } from '@/components/video/DownloadLink';
 import { Dropzone } from '@/components/tools/Dropzone';
-
-interface JobRow {
-  status: string;
-  output_path: string | null;
-  error: string | null;
-  provider: string | null;
-  cost_estimate: number | null;
-}
 
 export function FaceSwapVideoSection() {
   const [sourceFace, setSourceFace] = useState<File | null>(null);
@@ -22,34 +16,31 @@ export function FaceSwapVideoSection() {
   const [result, setResult] = useState<JobRow | null>(null);
   const [isRunning, setIsRunning] = useState(false);
 
-  async function poll(jobId: string) {
-    for (;;) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      const response = await fetch(`/api/jobs/${jobId}`);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? 'Could not read job status');
-      setProgress(data.progress);
-      setResult(data.job);
-      if (data.job.status === 'done') return data.job;
-      if (data.job.status === 'failed') throw new Error(data.job.error ?? 'Video face swap failed');
-    }
-  }
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Stop polling when the page is left.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   async function handleSubmit() {
     if (!sourceFace || !targetVideo || !consent) return;
     setIsRunning(true); setResult(null); setProgress(0); setStatus('Uploading and queueing swap…');
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const form = new FormData();
       form.append('sourceFace', sourceFace); form.append('targetVideo', targetVideo);
       form.append('consent', 'true'); form.append('watermark', String(watermark));
       if (gpu) form.append('force', 'gpu');
       const response = await fetch('/api/face/swap-video', { method: 'POST', body: form });
-      const data = await response.json();
+      const data = await readJson(response);
       if (!response.ok) throw new Error(data.error ?? 'Could not start video face swap');
       setStatus('Processing…');
-      const job = await poll(data.jobId);
+      const job = await pollJob(`/api/jobs/${data.jobId}`, { signal: controller.signal, onProgress: setProgress });
+      setResult(job);
+      if (job.status === 'failed') throw new Error(job.error ?? 'Video face swap failed');
       setStatus(`Done (${job.provider}).${data.watermarked ? ' Watermarked.' : ''}`);
     } catch (error) {
+      if (controller.signal.aborted) return;
       setStatus(`Failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally { setIsRunning(false); }
   }
@@ -75,6 +66,7 @@ export function FaceSwapVideoSection() {
     <button disabled={!sourceFace || !targetVideo || !consent || isRunning} onClick={handleSubmit}>{isRunning ? 'Processing…' : 'Swap video face'}</button>
     {progress !== null && isRunning && <p className="text-sm">Progress: {Math.round(progress)}%</p>}
     {status && <p className="text-sm">{status}</p>}
+    {result?.status === 'done' && <DownloadLink jobId={result.id} />}
     {result?.output_path && <p className="text-xs text-gray-500">Saved to: {result.output_path}{result.cost_estimate != null ? ` · est. $${result.cost_estimate.toFixed(4)}` : ''}</p>}
   </section>;
 }

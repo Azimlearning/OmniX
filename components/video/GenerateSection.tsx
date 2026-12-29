@@ -1,14 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-
-interface JobRow {
-  status: string;
-  output_path: string | null;
-  error: string | null;
-  provider: string | null;
-  cost_estimate: number | null;
-}
+import { pollJob, readJson, type JobRow } from '@/lib/video/poll-client';
+import { DownloadLink } from '@/components/video/DownloadLink';
 
 export function GenerateSection() {
   const [prompt, setPrompt] = useState('');
@@ -16,9 +10,10 @@ export function GenerateSection() {
   const [status, setStatus] = useState('');
   const [result, setResult] = useState<JobRow | null>(null);
   const [isRunning, setIsRunning] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
+  // Stop polling when the page is left.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   async function handleSubmit() {
     if (!prompt.trim()) {
@@ -28,33 +23,27 @@ export function GenerateSection() {
     setIsRunning(true);
     setStatus('Submitting to fal.ai…');
     setResult(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const res = await fetch('/api/video/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt, imageUrl: imageUrl.trim() || undefined }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) {
-        setIsRunning(false);
         setStatus(`Failed: ${data.error ?? 'unknown error'}`);
         return;
       }
       setStatus('Generating (this can take minutes)…');
-      pollRef.current = setInterval(async () => {
-        const r = await fetch(`/api/video/jobs/${data.jobId}`);
-        const d = await r.json();
-        if (!r.ok) return;
-        if (d.job.status === 'done' || d.job.status === 'failed') {
-          if (pollRef.current) clearInterval(pollRef.current);
-          setIsRunning(false);
-          setResult(d.job);
-          setStatus(d.job.status === 'done' ? 'Done.' : `Failed: ${d.job.error ?? 'unknown error'}`);
-        }
-      }, 2000);
+      const job = await pollJob(`/api/video/jobs/${data.jobId}`, { signal: controller.signal, intervalMs: 2000 });
+      setResult(job);
+      setStatus(job.status === 'done' ? 'Done.' : `Failed: ${job.error ?? 'unknown error'}`);
     } catch (err) {
+      if (!controller.signal.aborted) setStatus(`Failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
       setIsRunning(false);
-      setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -85,6 +74,7 @@ export function GenerateSection() {
         {isRunning ? 'Generating…' : 'Generate'}
       </button>
       <p className="text-sm">{status}</p>
+      {result?.status === 'done' && <DownloadLink jobId={result.id} />}
       {result?.output_path && (
         <p className="text-xs text-gray-500">
           Saved to: {result.output_path}

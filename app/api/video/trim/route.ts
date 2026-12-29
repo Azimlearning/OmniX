@@ -4,16 +4,20 @@ import { randomUUID } from 'crypto';
 import { db } from '@/lib/db/client';
 import { startJob } from '@/lib/video/runner';
 import { createFfmpegClient } from '@/lib/ffmpeg/client';
-import { stageUpload, ensureVideoDir, cleanup } from '@/lib/video/workspace';
+import { stageUpload, ensureVideoDir, uploadedFile } from '@/lib/video/workspace';
+import { produce, trimVideo } from '@/lib/video/operations';
+import { localOnlyResponse } from '@/lib/video/local-only';
 import { env } from '@/config/env';
 import { assetStore } from '@/lib/storage';
 import { jobRepository } from '@/lib/repository';
 import { productionJobDispatcher } from '@/lib/jobs/dispatcher';
 
 // Async (fire-and-poll): returns { jobId } immediately; the UI polls /api/video/jobs/[id].
-// Trim itself is near-instant (input-seek + stream copy), but it shares the async path so the whole
-// video module behaves uniformly.
+// The local path re-encodes so the cut lands on the requested second, not the nearest keyframe.
 export async function POST(req: NextRequest) {
+  const unavailable = localOnlyResponse({ hasCloudDispatcher: true });
+  if (unavailable) return unavailable;
+
   let formData: FormData;
   try {
     formData = await req.formData();
@@ -21,7 +25,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid form data' }, { status: 400 });
   }
 
-  const file = formData.get('file') as File | null;
+  const file = uploadedFile(formData.get('file'));
   const start = Number(formData.get('start'));
   const duration = Number(formData.get('duration'));
   if (!file || !Number.isFinite(start) || start < 0 || !Number.isFinite(duration) || duration <= 0) {
@@ -72,12 +76,8 @@ export async function POST(req: NextRequest) {
   const ffmpeg = createFfmpegClient({ ffmpegPath: env.ffmpegPath() });
 
   const { jobId } = startJob(db, { module: 'video', type: 'trim', input_path: inputPath }, async (onProgress) => {
-    try {
-      await ffmpeg.trim(inputPath, output, { start, duration }, onProgress);
-      return { output_path: output, provider: 'ffmpeg' };
-    } finally {
-      await cleanup(inputPath);
-    }
+    await produce(output, [inputPath], () => trimVideo(ffmpeg, inputPath, output, { start, duration }, onProgress));
+    return { output_path: output, provider: 'ffmpeg' };
   });
 
   return NextResponse.json({ jobId }, { status: 202 });

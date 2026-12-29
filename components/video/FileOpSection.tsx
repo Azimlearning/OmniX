@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dropzone } from '@/components/tools/Dropzone';
 import { ReorderableFileList } from '@/components/tools/ReorderableFileList';
+import { pollJob, readJson, type JobRow } from '@/lib/video/poll-client';
+import { DownloadLink } from '@/components/video/DownloadLink';
 
 interface FieldConfig {
   name: string;
@@ -19,14 +21,6 @@ interface FileFieldConfig {
   minFiles?: number;
   /** Shows drag-to-reorder cards — used where clip/file order matters (e.g. Join Clips). */
   reorderable?: boolean;
-}
-
-interface JobRow {
-  status: string;
-  output_path: string | null;
-  error: string | null;
-  provider: string | null;
-  cost_estimate: number | null;
 }
 
 export function FileOpSection({
@@ -51,28 +45,10 @@ export function FileOpSection({
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<JobRow | null>(null);
   const [isRunning, setIsRunning] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
-
-  function poll(jobId: string) {
-    pollRef.current = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/video/jobs/${jobId}`);
-        const data = await res.json();
-        if (!res.ok) return;
-        setProgress(data.progress);
-        if (data.job.status === 'done' || data.job.status === 'failed') {
-          if (pollRef.current) clearInterval(pollRef.current);
-          setIsRunning(false);
-          setResult(data.job);
-          setStatus(data.job.status === 'done' ? 'Done.' : `Failed: ${data.job.error ?? 'unknown error'}`);
-        }
-      } catch {
-        /* transient — keep polling */
-      }
-    }, 1000);
-  }
+  // Stop polling when the page is left.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   async function handleSubmit() {
     for (const ff of fileFields) {
@@ -93,6 +69,8 @@ export function FileOpSection({
     setStatus('Uploading…');
     setProgress(null);
     setResult(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const formData = new FormData();
       for (const ff of fileFields) {
@@ -102,17 +80,19 @@ export function FileOpSection({
         if (fieldValues[f.name]?.trim()) formData.append(f.name, fieldValues[f.name]);
       }
       const res = await fetch(endpoint, { method: 'POST', body: formData });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) {
-        setIsRunning(false);
         setStatus(`Failed: ${data.error ?? data.job?.error ?? 'unknown error'}`);
         return;
       }
       setStatus('Processing…');
-      poll(data.jobId);
+      const job = await pollJob(`/api/video/jobs/${data.jobId}`, { signal: controller.signal, onProgress: setProgress });
+      setResult(job);
+      setStatus(job.status === 'done' ? 'Done.' : `Failed: ${job.error ?? 'unknown error'}`);
     } catch (err) {
+      if (!controller.signal.aborted) setStatus(`Failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
       setIsRunning(false);
-      setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -168,6 +148,7 @@ export function FileOpSection({
         </div>
       )}
       <p className="text-sm">{status}</p>
+      {result?.status === 'done' && <DownloadLink jobId={result.id} />}
       {result?.output_path && (
         <p className="text-xs text-gray-500">
           Saved to: {result.output_path}

@@ -44,6 +44,10 @@ export default function ARStage() {
   const rafRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
+  // Bumped by every stop, so a start still waiting on the camera or model knows it was cancelled.
+  const sessionRef = useRef(0);
+
+  const [starting, setStarting] = useState(false);
   const [running, setRunning] = useState(false);
   const [filter, setFilter] = useState<Filter>('mesh');
   const [status, setStatus] = useState('Camera off.');
@@ -56,6 +60,8 @@ export default function ARStage() {
   }, [filter]);
 
   function stop() {
+    sessionRef.current += 1;
+    setStarting(false);
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -71,13 +77,21 @@ export default function ARStage() {
   useEffect(() => stop, []);
 
   async function start() {
+    const session = ++sessionRef.current;
+    const cancelled = () => session !== sessionRef.current;
+    setStarting(true);
     setStatus('Requesting camera…');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      if (cancelled()) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       const video = videoRef.current!;
       video.srcObject = stream;
       await video.play();
+      if (cancelled()) return;
 
       setStatus('Loading face model…');
       const fileset = await FilesetResolver.forVisionTasks(WASM_BASE);
@@ -86,6 +100,10 @@ export default function ARStage() {
         runningMode: 'VIDEO',
         numFaces: 1,
       });
+      if (cancelled()) {
+        landmarker.close();
+        return;
+      }
       landmarkerRef.current = landmarker;
 
       const canvas = canvasRef.current!;
@@ -94,12 +112,20 @@ export default function ARStage() {
       const ctx = canvas.getContext('2d')!;
 
       setStatus('Running.');
+      setStarting(false);
       setRunning(true);
 
       const loop = () => {
         const lm = landmarkerRef.current;
         if (!lm || !streamRef.current) return;
-        const result = lm.detectForVideo(video, performance.now());
+        let result;
+        try {
+          result = lm.detectForVideo(video, performance.now());
+        } catch (err) {
+          stop();
+          setStatus(`Face tracking stopped: ${err instanceof Error ? err.message : String(err)}`);
+          return;
+        }
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         setFaceCount(result.faceLandmarks.length);
 
@@ -125,8 +151,10 @@ export default function ARStage() {
       };
       rafRef.current = requestAnimationFrame(loop);
     } catch (err) {
-      setStatus(`Camera/model error: ${err instanceof Error ? err.message : String(err)}`);
+      if (cancelled()) return;
+      // stop() resets the status line, so the error goes in after it.
       stop();
+      setStatus(`Camera or model error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -144,6 +172,7 @@ export default function ARStage() {
         <button
           className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50"
           onClick={running ? stop : start}
+          disabled={starting}
         >
           {running ? 'Stop camera' : 'Start camera'}
         </button>

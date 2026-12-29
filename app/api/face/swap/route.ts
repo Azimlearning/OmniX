@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { join } from 'path';
 import { mkdir, writeFile } from 'fs/promises';
-import { homedir } from 'os';
-import { db } from '@/lib/db/client';
-import { createJob, updateJobStatus } from '@/lib/db/jobs';
+import { jobRepository } from '@/lib/repository';
+import { apiCallLedger } from '@/lib/repository/ledger';
+import { faceDir, uploadedFile } from '@/lib/video/workspace';
 import { runChain } from '@/lib/providers/router';
 import { swapFaceChain } from '@/config/providers';
 import { applyWatermark } from '@/lib/face/watermark';
-
-const WORKSPACE = process.env.OMNIX_WORKSPACE_DIR ?? join(homedir(), 'OmniX', 'workspace');
 
 // P4 Stage B face swap. Same synchronous request/response pattern as /api/image/generate and
 // /api/image/edit (fal's swap is a single fast call, not a multi-minute encode — doesn't need the
@@ -26,13 +24,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid form data' }, { status: 400 });
   }
 
-  const sourceFace = formData.get('sourceFace') as File | null;
-  const targetImage = formData.get('targetImage') as File | null;
+  const sourceFace = uploadedFile(formData.get('sourceFace'));
+  const targetImage = uploadedFile(formData.get('targetImage'));
   const consent = formData.get('consent');
   const watermark = formData.get('watermark');
 
   if (!sourceFace || !targetImage) {
     return NextResponse.json({ error: 'Provide sourceFace and targetImage images' }, { status: 400 });
+  }
+  if ([sourceFace, targetImage].some((f) => f.type && !f.type.startsWith('image/'))) {
+    return NextResponse.json({ error: 'sourceFace and targetImage must be image files' }, { status: 400 });
   }
   if (consent !== 'true') {
     return NextResponse.json(
@@ -45,9 +46,10 @@ export async function POST(req: NextRequest) {
   }
   const applyWatermarkOutput = watermark !== 'false'; // default ON — opt-out, not opt-in
 
-  const job = createJob(db, { module: 'face', type: 'swap' });
+  const jobs = jobRepository();
+  const job = await jobs.create({ module: 'face', type: 'swap' });
   try {
-    updateJobStatus(db, job.id, 'running');
+    await jobs.updateStatus(job.id, 'running');
     const sourceFaceImage = {
       data: Buffer.from(await sourceFace.arrayBuffer()).toString('base64'),
       mimeType: sourceFace.type || 'image/png',
@@ -57,18 +59,22 @@ export async function POST(req: NextRequest) {
       mimeType: targetImage.type || 'image/png',
     };
 
-    const result = await runChain(swapFaceChain, { sourceFaceImage, targetImage: targetImageInput });
+    const result = await runChain(
+      swapFaceChain,
+      { sourceFaceImage, targetImage: targetImageInput },
+      { onAttempt: apiCallLedger(job.id, 'face.swap') }
+    );
     const finalImage = applyWatermarkOutput ? await applyWatermark(result.data) : result.data;
 
-    const outDir = join(WORKSPACE, 'face');
+    const outDir = faceDir();
     await mkdir(outDir, { recursive: true });
     const outPath = join(outDir, `swap-${job.id}.png`);
     await writeFile(outPath, finalImage);
 
-    const done = updateJobStatus(db, job.id, 'done', {
-      output_path: outPath,
+    const done = await jobs.updateStatus(job.id, 'done', {
+      outputAssetKey: outPath,
       provider: result.provider,
-      cost_estimate: result.costEstimate,
+      costEstimate: result.costEstimate,
     });
     return NextResponse.json({
       job: done,
@@ -76,7 +82,7 @@ export async function POST(req: NextRequest) {
       watermarked: applyWatermarkOutput,
     });
   } catch (err) {
-    const failed = updateJobStatus(db, job.id, 'failed', {
+    const failed = await jobs.updateStatus(job.id, 'failed', {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json({ job: failed }, { status: 502 });

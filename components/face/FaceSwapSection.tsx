@@ -2,14 +2,7 @@
 
 import { useState } from 'react';
 import { Dropzone } from '@/components/tools/Dropzone';
-
-interface JobRow {
-  status: string;
-  output_path: string | null;
-  error: string | null;
-  provider: string | null;
-  cost_estimate: number | null;
-}
+import { readJson, type JobRow } from '@/lib/video/poll-client';
 
 export function FaceSwapSection() {
   const [sourceFace, setSourceFace] = useState<File | null>(null);
@@ -43,7 +36,7 @@ export function FaceSwapSection() {
       formData.append('consent', 'true');
       formData.append('watermark', String(watermark));
       const res = await fetch('/api/face/swap', { method: 'POST', body: formData });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) {
         setStatus(`Failed: ${data.error ?? data.job?.error ?? 'unknown error'}`);
         setResult(data.job ?? null);
@@ -119,6 +112,11 @@ export function FaceSwapSection() {
           {result.provider ? ` · ${result.provider}` : ''}
           {result.cost_estimate ? ` · est. $${result.cost_estimate.toFixed(4)}` : ''}
         </p>
+      )}
+      {resultBase64 && (
+        <a className="underline text-sm block" href={`data:image/png;base64,${resultBase64}`} download="face-swap.png">
+          Download result
+        </a>
       )}
       {resultBase64 && (
         <img

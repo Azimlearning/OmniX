@@ -1,14 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-
-interface JobRow {
-  status: string;
-  output_path: string | null;
-  error: string | null;
-  provider: string | null;
-  cost_estimate: number | null;
-}
+import { pollJob, readJson, type JobRow } from '@/lib/video/poll-client';
+import { DownloadLink } from '@/components/video/DownloadLink';
 
 export function MotionForgeSection() {
   const [text, setText] = useState('Hello OmniX');
@@ -17,9 +11,10 @@ export function MotionForgeSection() {
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<JobRow | null>(null);
   const [isRunning, setIsRunning] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
+  // Stop polling when the page is left.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   async function handleSubmit() {
     if (!text.trim()) {
@@ -30,33 +25,26 @@ export function MotionForgeSection() {
     setStatus('Rendering frames (headless browser)…');
     setProgress(0);
     setResult(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const res = await fetch('/api/video/motionforge-render', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, durationInFrames: Number(durationInFrames) || 60 }),
+        body: JSON.stringify({ text, durationInFrames: Number(durationInFrames) }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) {
-        setIsRunning(false);
         setStatus(`Failed: ${data.error ?? 'unknown error'}`);
         return;
       }
-      pollRef.current = setInterval(async () => {
-        const r = await fetch(`/api/video/jobs/${data.jobId}`);
-        const d = await r.json();
-        if (!r.ok) return;
-        setProgress(d.progress);
-        if (d.job.status === 'done' || d.job.status === 'failed') {
-          if (pollRef.current) clearInterval(pollRef.current);
-          setIsRunning(false);
-          setResult(d.job);
-          setStatus(d.job.status === 'done' ? 'Done.' : `Failed: ${d.job.error ?? 'unknown error'}`);
-        }
-      }, 1000);
+      const job = await pollJob(`/api/video/jobs/${data.jobId}`, { signal: controller.signal, onProgress: setProgress });
+      setResult(job);
+      setStatus(job.status === 'done' ? 'Done.' : `Failed: ${job.error ?? 'unknown error'}`);
     } catch (err) {
+      if (!controller.signal.aborted) setStatus(`Failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
       setIsRunning(false);
-      setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -65,7 +53,7 @@ export function MotionForgeSection() {
       <h2 className="text-lg font-medium">MotionForge Kinetic Typography (server render)</h2>
       <p className="text-xs text-gray-500">
         Renders one MotionForge effect headlessly (Playwright screenshots each frame, FFmpeg
-        assembles the MP4). MVP: KineticTypography only — durationInFrames capped at 600 (~20s at 30fps).
+        assembles the MP4). Kinetic typography only for now. Up to 600 frames (about 20 s at 30 fps).
       </p>
       <label htmlFor="mf-text" className="block text-sm font-medium">Text</label>
       <input
@@ -91,6 +79,7 @@ export function MotionForgeSection() {
         </div>
       )}
       <p className="text-sm">{status}</p>
+      {result?.status === 'done' && <DownloadLink jobId={result.id} />}
       {result?.output_path && (
         <p className="text-xs text-gray-500">
           Saved to: {result.output_path}

@@ -7,8 +7,8 @@ export default function JoinClipsPage() {
       <FileOpSection
         title="Concatenate clips"
         endpoint="/api/video/concat"
-        fileFields={[{ name: 'files', label: 'Videos (2+, same codec/size)', accept: 'video/*', multiple: true, minFiles: 2, reorderable: true }]}
-        outputHint="Clips must share codec/resolution for the fast stream-copy join. Drag to set the join order."
+        fileFields={[{ name: 'files', label: 'Videos (2 or more)', accept: 'video/*', multiple: true, minFiles: 2, reorderable: true }]}
+        outputHint="Matching clips join instantly. Different clips are re-encoded to the size of the first one. Drag to set the join order."
       />
     </ToolPageShell>
   );

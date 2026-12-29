@@ -9,8 +9,8 @@ export default function TranscodePage() {
         endpoint="/api/video/transcode"
         fileFields={[{ name: 'file', label: 'Video', accept: 'video/*' }]}
         fields={[
-          { name: 'crf', label: 'Quality CRF (0-51, lower = better, optional)', type: 'number', optional: true },
-          { name: 'preset', label: 'Preset (e.g. fast, slow — optional)', optional: true },
+          { name: 'crf', label: 'Quality CRF (0-51, lower is better, optional)', type: 'number', optional: true },
+          { name: 'preset', label: 'Preset (optional: ultrafast to veryslow, default fast)', optional: true },
         ]}
       />
     </ToolPageShell>

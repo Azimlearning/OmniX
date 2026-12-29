@@ -36,10 +36,12 @@ function defaultRun(ffmpegPath?: string): RunFn {
       const cmd = ffmpeg();
       for (const input of job.inputs) {
         cmd.input(input.path);
-        if (input.inputOptions?.length) cmd.inputOptions(input.inputOptions);
+        // Spread, never pass the array: fluent-ffmpeg splits array entries at the first space, which
+        // breaks filters holding a path such as C:/Users/John Smith/.
+        if (input.inputOptions?.length) cmd.inputOptions(...input.inputOptions);
       }
       cmd
-        .outputOptions(job.outputOptions)
+        .outputOptions(...job.outputOptions)
         .on('progress', (p) => {
           if (onProgress && typeof p.percent === 'number') onProgress(Math.max(0, Math.min(100, p.percent)));
         })
@@ -49,16 +51,25 @@ function defaultRun(ffmpegPath?: string): RunFn {
     });
 }
 
+// H.264 players need yuv420p, and yuv420p needs even dimensions.
+const EVEN = 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
+
 export function createFfmpegClient({ run, ffmpegPath }: { run?: RunFn; ffmpegPath?: string } = {}) {
   const exec: RunFn = run ?? defaultRun(ffmpegPath);
 
   return {
-    // Fast input-side seek + stream copy = near-instant, no re-encode. The P3 "thin slice".
+    // Fast input-side seek, then re-encode: stream copy can only cut on keyframes, which keeps
+    // seconds of unwanted footage in the file.
     trim: (input: string, output: string, opts: { start: number | string; duration: number | string }, onProgress?: (n: number) => void) =>
       exec(
         {
           inputs: [{ path: input, inputOptions: ['-ss', String(opts.start)] }],
-          outputOptions: ['-t', String(opts.duration), '-c', 'copy'],
+          outputOptions: [
+            '-t', String(opts.duration),
+            '-vf', EVEN,
+            '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac',
+          ],
           output,
         },
         onProgress
@@ -77,6 +88,8 @@ export function createFfmpegClient({ run, ffmpegPath }: { run?: RunFn; ffmpegPat
             '-c:v', opts.videoCodec ?? 'libx264',
             '-preset', opts.preset ?? 'fast',
             '-crf', String(opts.crf ?? 23),
+            '-vf', EVEN,
+            '-pix_fmt', 'yuv420p',
             '-c:a', 'aac',
           ],
           output,
@@ -90,6 +103,10 @@ export function createFfmpegClient({ run, ffmpegPath }: { run?: RunFn; ffmpegPat
         onProgress
       ),
 
+    // Mono 16 kHz MP3 for speech-to-text.
+    speechAudio: (input: string, output: string) =>
+      exec({ inputs: [{ path: input }], outputOptions: ['-vn', '-ac', '1', '-ar', '16000', '-b:a', '32k'], output }),
+
     // Concat-demuxer: the caller writes a temp list file (lines: `file '/abs/path'`). Stream copy.
     concat: (listFilePath: string, output: string, onProgress?: (n: number) => void) =>
       exec(
@@ -101,11 +118,48 @@ export function createFfmpegClient({ run, ffmpegPath }: { run?: RunFn; ffmpegPat
         onProgress
       ),
 
+    // Join clips that differ: every clip is fitted to one frame size and rate, and clips without
+    // sound get silence, so the concat filter sees identical streams.
+    concatReencode: (
+      clips: { path: string; duration: number; hasAudio: boolean }[],
+      output: string,
+      target: { width: number; height: number; fps: string },
+      onProgress?: (n: number) => void
+    ) => {
+      const { width, height, fps } = target;
+      const withAudio = clips.some((c) => c.hasAudio);
+      const chains = clips.flatMap((clip, i) => {
+        const video =
+          `[${i}:v:0]scale=${width}:${height}:force_original_aspect_ratio=decrease,` +
+          `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${fps},format=yuv420p[v${i}]`;
+        if (!withAudio) return [video];
+        const audio = clip.hasAudio
+          ? `[${i}:a:0]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:${clip.duration}[a${i}]`
+          : `anullsrc=r=48000:cl=stereo,atrim=0:${clip.duration}[a${i}]`;
+        return [video, audio];
+      });
+      const pads = clips.map((_, i) => `[v${i}]${withAudio ? `[a${i}]` : ''}`).join('');
+      chains.push(`${pads}concat=n=${clips.length}:v=1:a=${withAudio ? 1 : 0}[v]${withAudio ? '[a]' : ''}`);
+      return exec(
+        {
+          inputs: clips.map((c) => ({ path: c.path })),
+          outputOptions: [
+            '-filter_complex', chains.join(';'),
+            '-map', '[v]',
+            ...(withAudio ? ['-map', '[a]', '-c:a', 'aac'] : []),
+            '-c:v', 'libx264', '-preset', 'fast', '-crf', '20',
+          ],
+          output,
+        },
+        onProgress
+      );
+    },
+
     burnSubtitles: (input: string, subPath: string, output: string, onProgress?: (n: number) => void) =>
       exec(
         {
           inputs: [{ path: input }],
-          outputOptions: ['-vf', `subtitles='${escapeSubtitlesPath(subPath)}'`],
+          outputOptions: ['-vf', `subtitles='${escapeSubtitlesPath(subPath)}',${EVEN}`, '-pix_fmt', 'yuv420p'],
           output,
         },
         onProgress
