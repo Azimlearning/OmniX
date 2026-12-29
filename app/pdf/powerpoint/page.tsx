@@ -9,14 +9,9 @@ export default function PdfToPowerPointPage() {
         endpoint="/api/pdf/convert-to-powerpoint"
         multiple
         fields={[
-          {
-            name: 'ocr',
-            label: 'Run OCR first',
-            type: 'checkbox',
-            hint: 'for scanned/image-only PDFs; Boas OCR support is being added',
-          },
+          { name: 'ocr', label: 'This is a scan', type: 'checkbox', hint: 'Reads the text from the page images first. English only, and a few seconds for each page.' },
         ]}
-        outputHint="Output is a .pptx file (a .zip of .pptx files if you select more than one PDF). Boas-PDF extracts document text into an editable slide."
+        outputHint="Makes one slide for each page, with text you can edit. Pictures are left out."
       />
     </ToolPageShell>
   );

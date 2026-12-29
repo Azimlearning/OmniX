@@ -5,11 +5,11 @@ export default function MarkdownToPdfPage() {
   return (
     <ToolPageShell module="pdf" moduleLabel="PDF" title="Markdown to PDF" backHref="/pdf">
       <FileOpSection
-        title="Convert from Markdown"
+        title="Markdown to PDF"
         endpoint="/api/pdf/convert-from-markdown"
-        accept=".md,.zip"
+        accept=".md,.markdown,.zip"
         multiple
-        outputHint="Upload a .md file, or a .zip bundling Markdown + images. Select more than one to get a .zip of PDFs back."
+        outputHint="Turns a Markdown file into a clean PDF. Pictures are left out."
       />
     </ToolPageShell>
   );

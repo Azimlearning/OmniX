@@ -1,17 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { pdfToDocx } from '@/lib/boas-pdf';
-import { handleBatchConversion, parseUploadForm, replaceExtension } from '@/lib/pdf/route-helpers';
+import { ocrPdf, pdfToDocx } from '@/lib/boas-pdf';
+import { pdfRoute, replaceExtension, text } from '@/lib/pdf/route-helpers';
 
-export async function POST(req: NextRequest) {
-  const formData = await parseUploadForm(req);
-  if (formData instanceof NextResponse) return formData;
-
-  if (formData.get('ocr') === 'true') return NextResponse.json({ error: 'Boas OCR is not available yet; submit a text-based PDF.' }, { status: 501 });
-
-  return handleBatchConversion(formData, {
-    jobType: 'convert-to-word',
-    outputContentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+export const POST = pdfRoute((form) => {
+  const scanned = text(form, 'ocr') === 'true';
+  return {
+    type: 'convert-to-word',
     outputName: (name) => replaceExtension(name, 'docx'),
-    convertOne: (file) => pdfToDocx(file),
-  });
-}
+    convert: async (file) => pdfToDocx(scanned ? { ...file, buffer: await ocrPdf(file) } : file),
+  };
+});

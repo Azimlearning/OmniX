@@ -2,151 +2,62 @@
 
 import { useState } from 'react';
 import { Dropzone } from '@/components/tools/Dropzone';
+import { ToolResult, useToolRun } from './toolRun';
 
-const CERT_TYPES = ['PKCS12', 'PFX', 'JKS', 'PEM', 'SERVER'] as const;
+const FILES = {
+  PKCS12: [{ name: 'p12File', label: 'certificate', accept: '.p12,.pfx' }],
+  PEM: [
+    { name: 'privateKeyFile', label: 'private key', accept: '.pem,.key' },
+    { name: 'certFile', label: 'certificate', accept: '.pem,.crt,.cer' },
+  ],
+} as const;
+type CertType = keyof typeof FILES;
 
 export function SignSection() {
   const [file, setFile] = useState<File | null>(null);
-  const [certType, setCertType] = useState<(typeof CERT_TYPES)[number]>('PKCS12');
+  const [certType, setCertType] = useState<CertType>('PKCS12');
+  const [certificates, setCertificates] = useState<Record<string, File>>({});
   const [password, setPassword] = useState('');
-  const [p12File, setP12File] = useState<File | null>(null);
-  const [jksFile, setJksFile] = useState<File | null>(null);
-  const [privateKeyFile, setPrivateKeyFile] = useState<File | null>(null);
-  const [certFile, setCertFile] = useState<File | null>(null);
-  const [status, setStatus] = useState('');
-  const [outputPath, setOutputPath] = useState('');
-  const [jobId, setJobId] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const { busy, run, reset, fail, ...result } = useToolRun();
 
-  async function handleSubmit() {
-    if (!file) {
-      setStatus('Select a PDF file.');
-      return;
-    }
-    if (certType === 'PEM' && (!privateKeyFile || !certFile)) {
-      setStatus('PEM requires a private key file and a cert file.');
-      return;
-    }
-    if ((certType === 'PKCS12' || certType === 'PFX') && !p12File) {
-      setStatus(`${certType} requires a .p12/.pfx file.`);
-      return;
-    }
-    if (certType === 'JKS' && !jksFile) {
-      setStatus('JKS requires a .jks file.');
-      return;
-    }
-    setIsLoading(true);
-    setStatus('Brewing…');
-    setOutputPath('');
-    setJobId('');
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('certType', certType);
-      if (password) formData.append('password', password);
-      if (p12File) formData.append('p12File', p12File);
-      if (jksFile) formData.append('jksFile', jksFile);
-      if (privateKeyFile) formData.append('privateKeyFile', privateKeyFile);
-      if (certFile) formData.append('certFile', certFile);
-      const res = await fetch('/api/pdf/sign', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
-        return;
-      }
-      setStatus('Batch ready.');
-      setOutputPath(data.job.output_path);
-      setJobId(data.job.id);
-    } catch (err) {
-      setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setIsLoading(false);
-    }
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!file) return fail('Select a PDF first.');
+    const missing = FILES[certType].find((entry) => !certificates[entry.name]);
+    if (missing) return fail(`Select your ${missing.label} file.`);
+    const form = new FormData();
+    form.append('file', file);
+    form.append('certType', certType);
+    form.append('password', password);
+    FILES[certType].forEach((entry) => form.append(entry.name, certificates[entry.name]));
+    await run('/api/pdf/sign', form, 'Signed.');
   }
 
   return (
-    <section className="tool-panel space-y-3">
-      <h2 className="text-lg font-medium">Sign (digital certificate)</h2>
-      <p className="text-xs text-gray-500">
-        Applies a real digital signature, not a visual stamp. Bring your own certificate.
-      </p>
-      <Dropzone accept="application/pdf" onFilesSelected={(files) => setFile(files[0] ?? null)}>
-        {file && <p className="text-xs text-gray-500">Selected: {file.name}</p>}
+    <form className="tool-panel space-y-3" onSubmit={submit} noValidate>
+      <h2 className="text-lg font-medium">Sign with a certificate</h2>
+      <p className="tool-note">Adds a digital signature that shows who signed and whether the file changed afterwards. It is not a picture of a signature: use Add Image for that. Your certificate and password are used once and never stored.</p>
+      <Dropzone label="Select PDF" hint="or drop it here" accept="application/pdf" disabled={busy} onFilesSelected={([chosen]) => { setFile(chosen); reset(); }}>
+        {file && <p className="tool-note">Selected: {file.name}</p>}
       </Dropzone>
-      <label htmlFor="sign-cert-type" className="block text-sm font-medium">
+      <label className="block text-sm font-medium">
         Certificate type
+        <select className="mt-1 block w-full border p-2" value={certType} onChange={(event) => { setCertType(event.target.value as CertType); reset(); }}>
+          <option value="PKCS12">One file (.p12 or .pfx)</option>
+          <option value="PEM">Separate key and certificate (.pem)</option>
+        </select>
       </label>
-      <select
-        id="sign-cert-type"
-        className="w-full border p-2"
-        value={certType}
-        onChange={(e) => setCertType(e.target.value as (typeof CERT_TYPES)[number])}
-      >
-        {CERT_TYPES.map((t) => (
-          <option key={t} value={t}>
-            {t}
-          </option>
-        ))}
-      </select>
-      {(certType === 'PKCS12' || certType === 'PFX') && (
-        <div>
-          <label className="block text-sm font-medium">{certType} file (.p12/.pfx)</label>
-          <Dropzone onFilesSelected={(files) => setP12File(files[0] ?? null)}>
-            {p12File && <p className="text-xs text-gray-500">Selected: {p12File.name}</p>}
-          </Dropzone>
-        </div>
-      )}
-      {certType === 'JKS' && (
-        <div>
-          <label className="block text-sm font-medium">Keystore file (.jks)</label>
-          <Dropzone onFilesSelected={(files) => setJksFile(files[0] ?? null)}>
-            {jksFile && <p className="text-xs text-gray-500">Selected: {jksFile.name}</p>}
-          </Dropzone>
-        </div>
-      )}
-      {certType === 'PEM' && (
-        <>
-          <div>
-            <label className="block text-sm font-medium">Private key file</label>
-            <Dropzone onFilesSelected={(files) => setPrivateKeyFile(files[0] ?? null)}>
-              {privateKeyFile && <p className="text-xs text-gray-500">Selected: {privateKeyFile.name}</p>}
-            </Dropzone>
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Certificate file</label>
-            <Dropzone onFilesSelected={(files) => setCertFile(files[0] ?? null)}>
-              {certFile && <p className="text-xs text-gray-500">Selected: {certFile.name}</p>}
-            </Dropzone>
-          </div>
-        </>
-      )}
-      {certType !== 'SERVER' && (
-        <div>
-          <label htmlFor="sign-password" className="block text-sm font-medium">
-            Password (if required)
-          </label>
-          <input
-            id="sign-password"
-            type="password"
-            className="w-full border p-2"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-      )}
-      <button onClick={handleSubmit} disabled={isLoading}>
-        {isLoading ? 'Brewing…' : 'Brew'}
-      </button>
-      <p>{status}</p>
-      {jobId && (
-        <a
-          href={outputPath ? `/api/workspace/download?key=${encodeURIComponent(outputPath)}` : `/api/workspace/download?jobId=${jobId}`}
-          className="result-link"
-        >
-          Download result
-        </a>
-      )}
-      {outputPath && <p className="text-xs text-gray-400">Saved: {outputPath}</p>}
-    </section>
+      {FILES[certType].map((entry) => (
+        <Dropzone key={entry.name} label={`Select ${entry.label}`} hint={entry.accept.replaceAll(',', ' or ')} accept={entry.accept} disabled={busy} onFilesSelected={([chosen]) => { setCertificates((current) => ({ ...current, [entry.name]: chosen })); reset(); }}>
+          {certificates[entry.name] && <p className="tool-note">Selected: {certificates[entry.name].name}</p>}
+        </Dropzone>
+      ))}
+      <label className="block text-sm font-medium">
+        Certificate password (if it has one)
+        <input type="password" autoComplete="off" className="mt-1 block w-full border p-2" value={password} onChange={(event) => { setPassword(event.target.value); reset(); }} />
+      </label>
+      <button type="submit" disabled={busy}>{busy ? 'Brewing…' : 'Brew'}</button>
+      <ToolResult {...result} />
+    </form>
   );
 }

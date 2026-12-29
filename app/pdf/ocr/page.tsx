@@ -5,10 +5,10 @@ export default function OcrPdfPage() {
   return (
     <ToolPageShell module="pdf" moduleLabel="PDF" title="OCR Scan" backHref="/pdf">
       <FileOpSection
-        title="OCR (add searchable text layer)"
+        title="OCR Scan"
         endpoint="/api/pdf/ocr"
         multiple
-        outputHint="Select more than one PDF to OCR them all in one pass (returned as a .zip)."
+        outputHint="Makes a scanned PDF searchable, so you can select and copy its text. English only, and a few seconds for each page."
       />
     </ToolPageShell>
   );

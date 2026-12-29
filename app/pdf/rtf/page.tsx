@@ -8,7 +8,7 @@ export default function PdfToRtfPage() {
         title="PDF to RTF"
         endpoint="/api/pdf/convert-to-rtf"
         multiple
-        outputHint="Exports visible PDF text as a portable .rtf document. Select more than one PDF for a .zip of .rtf files."
+        outputHint="Saves the text as a .rtf file that almost any word processor can open."
       />
     </ToolPageShell>
   );

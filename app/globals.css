@@ -220,6 +220,15 @@ button, input, textarea, select { font: inherit; }
 }
 .result-link:hover { background: var(--background); color: var(--foreground) !important; }
 
+/* Text that goes with a tool: what it does, how it is going, and the files it will use. */
+.tool-note { display: block; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); overflow-wrap: anywhere; }
+.tool-status { min-height: 1.6em; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.tool-status[data-tone="error"] { color: var(--error); font-weight: 600; }
+.tool-files { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+.tool-files li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--rule); padding: 6px 0; font-size: 14px; }
+.tool-files span { min-width: 0; overflow-wrap: anywhere; }
+.omnix-app .tool-files button { min-height: 32px; flex: none; background: transparent !important; color: var(--foreground) !important; padding: 4px 10px; font-size: 10px; }
+
 /* Dedicated PDF splitter — deliberately a workbench, rather than the small generic tool form. */
 .split-workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 390px); min-height: 620px; margin-top: 8px; border: 1px solid var(--foreground); background: color-mix(in srgb, var(--surface-sunken) 55%, var(--background)); }
 .split-empty-state { grid-column: 1 / -1; display: grid; place-content: center; width: min(100%, 640px); min-height: 560px; margin: auto; padding: 32px; text-align: center; }

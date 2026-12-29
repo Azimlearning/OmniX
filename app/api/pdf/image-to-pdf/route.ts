@@ -1,39 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db/client';
-import { createJob, updateJobStatus } from '@/lib/db/jobs';
-import { imagesToPdf } from '@/lib/boas-pdf';
-import { assetStore } from '@/lib/storage';
+import { baseName, imagesToPdf, type BoasPdfFile } from '@/lib/boas-pdf';
+import { BadRequest, formRoute, runPdfJob, uploads } from '@/lib/pdf/route-helpers';
 
-export async function POST(req: NextRequest) {
-  let formData: FormData;
-  try {
-    formData = await req.formData();
-  } catch {
-    return NextResponse.json({ error: 'Invalid form data' }, { status: 400 });
-  }
+const MAX_IMAGES = 100;
 
-  const files = formData.getAll('files').filter((f): f is File => f instanceof File);
-  if (files.length === 0) {
-    return NextResponse.json({ error: 'Provide one or more image files' }, { status: 400 });
-  }
-
-  const job = createJob(db, { module: 'pdf', type: 'image-to-pdf' });
-  try {
-    updateJobStatus(db, job.id, 'running');
-    const imageFiles = await Promise.all(
-      files.map(async (f) => ({ name: f.name, buffer: Buffer.from(await f.arrayBuffer()), mimeType: f.type }))
-    );
-    const converted = await imagesToPdf(imageFiles);
-
-    const key = `pdf/image-to-pdf/${job.id}/image-to-pdf.pdf`;
-    await assetStore().put({ key, data: converted, contentType: 'application/pdf', access: 'private' });
-
-    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'boas-pdf' });
-    return NextResponse.json({ job: done });
-  } catch (err) {
-    const failed = updateJobStatus(db, job.id, 'failed', {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return NextResponse.json({ job: failed }, { status: 502 });
-  }
-}
+export const POST = formRoute(async (form) => {
+  const images = uploads(form);
+  if (!images.length) throw new BadRequest('Choose at least one image.');
+  if (images.length > MAX_IMAGES) throw new BadRequest(`Choose up to ${MAX_IMAGES} images at a time.`);
+  return runPdfJob('image-to-pdf', async () => {
+    const files: BoasPdfFile[] = [];
+    for (const image of images) files.push(await image.read());
+    return { files: [{ name: `${baseName(images[0].name)}.pdf`, data: await imagesToPdf(files) }] };
+  });
+});

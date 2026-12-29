@@ -2,26 +2,48 @@
 
 import { useState } from 'react';
 import { Dropzone } from '@/components/tools/Dropzone';
+import { ToolResult, useToolRun } from './toolRun';
+
+const FIELDS = [
+  { name: 'scale', label: 'Image size (%)', min: 1, max: 400 },
+  { name: 'x', label: 'From the left (points, 72 to an inch)', min: 0, max: 20000 },
+  { name: 'y', label: 'From the bottom (points)', min: 0, max: 20000 },
+] as const;
 
 export function AddImageSection() {
   const [pdf, setPdf] = useState<File | null>(null);
   const [image, setImage] = useState<File | null>(null);
-  const [scale, setScale] = useState('25');
-  const [status, setStatus] = useState('');
-  const [outputPath, setOutputPath] = useState('');
-  const [jobId, setJobId] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function submit() {
-    if (!pdf || !image) return setStatus('Select both a PDF and a PNG or JPEG image.');
-    setBusy(true); setStatus('Brewing…'); setJobId(''); setOutputPath('');
-    try {
-      const form = new FormData(); form.append('file', pdf); form.append('image', image); form.append('scale', scale);
-      const res = await fetch('/api/pdf/add-image', { method: 'POST', body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? data.job?.error ?? 'Unable to add image');
-      setJobId(data.job.id); setOutputPath(data.job.output_path); setStatus('Image added.');
-    } catch (error) { setStatus(`Failed: ${error instanceof Error ? error.message : String(error)}`); }
-    finally { setBusy(false); }
+  const [values, setValues] = useState({ scale: '25', x: '36', y: '36' });
+  const { busy, run, reset, fail, ...result } = useToolRun();
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!pdf || !image) return fail('Select both a PDF and an image.');
+    const form = new FormData();
+    form.append('file', pdf);
+    form.append('image', image);
+    Object.entries(values).forEach(([name, value]) => form.append(name, value));
+    await run('/api/pdf/add-image', form, 'Image added.');
   }
-  return <section className="tool-panel space-y-3"><h2 className="text-lg font-medium">Add Image</h2><p className="text-xs text-gray-500">Place one PNG or JPEG image on every PDF page, starting at the bottom-left margin.</p><Dropzone accept="application/pdf" onFilesSelected={(files) => setPdf(files[0] ?? null)}>{pdf && <p className="text-xs text-gray-500">PDF: {pdf.name}</p>}</Dropzone><Dropzone accept="image/png,image/jpeg" onFilesSelected={(files) => setImage(files[0] ?? null)}>{image && <p className="text-xs text-gray-500">Image: {image.name}</p>}</Dropzone><label className="block text-sm">Image scale (%)<input type="number" min="1" max="400" className="mt-1 block w-full border p-2" value={scale} onChange={(event) => setScale(event.target.value)} /></label><button type="button" disabled={busy} onClick={submit}>{busy ? 'Brewing…' : 'Brew'}</button><p>{status}</p>{jobId && <a href={outputPath ? `/api/workspace/download?key=${encodeURIComponent(outputPath)}` : `/api/workspace/download?jobId=${jobId}`} className="result-link">Download result</a>}</section>;
+
+  return (
+    <form className="tool-panel space-y-3" onSubmit={submit} noValidate>
+      <h2 className="text-lg font-medium">Add Image</h2>
+      <p className="tool-note">Places one image, such as a logo or a scanned signature, on every page.</p>
+      <Dropzone label="Select PDF" hint="or drop it here" accept="application/pdf" disabled={busy} onFilesSelected={([file]) => { setPdf(file); reset(); }}>
+        {pdf && <p className="tool-note">PDF: {pdf.name}</p>}
+      </Dropzone>
+      <Dropzone label="Select image" hint="or drop it here" accept="image/*" disabled={busy} onFilesSelected={([file]) => { setImage(file); reset(); }}>
+        {image && <p className="tool-note">Image: {image.name}</p>}
+      </Dropzone>
+      {FIELDS.map((field) => (
+        <label key={field.name} className="block text-sm font-medium">
+          {field.label}
+          <input type="number" min={field.min} max={field.max} className="mt-1 block w-full border p-2" value={values[field.name]} onChange={(event) => { setValues({ ...values, [field.name]: event.target.value }); reset(); }} />
+        </label>
+      ))}
+      <button type="submit" disabled={busy}>{busy ? 'Brewing…' : 'Brew'}</button>
+      <ToolResult {...result} />
+    </form>
+  );
 }

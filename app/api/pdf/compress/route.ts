@@ -1,20 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { normalize } from '@/lib/boas-pdf';
-import { handleBatchConversion, parseUploadForm } from '@/lib/pdf/route-helpers';
+import { compress } from '@/lib/boas-pdf';
+import { number, pdfRoute } from '@/lib/pdf/route-helpers';
 
-export async function POST(req: NextRequest) {
-  const formData = await parseUploadForm(req);
-  if (formData instanceof NextResponse) return formData;
-
-  const optimizeLevel = Number(formData.get('optimizeLevel'));
-  if (!Number.isInteger(optimizeLevel) || optimizeLevel < 1 || optimizeLevel > 9) {
-    return NextResponse.json({ error: 'Provide optimizeLevel (integer 1-9)' }, { status: 400 });
-  }
-
-  return handleBatchConversion(formData, {
-    jobType: 'compress',
-    outputContentType: 'application/pdf',
-    outputName: (name) => name,
-    convertOne: (file) => normalize(file),
-  });
-}
+export const POST = pdfRoute((form) => {
+  const level = number(form, 'optimizeLevel', 'Level', { min: 1, max: 9, fallback: 5, integer: true });
+  return { type: 'compress', convert: (file) => compress(file, level) };
+});

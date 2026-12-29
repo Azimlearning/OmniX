@@ -1,20 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { unavailable } from '@/lib/boas-pdf';
-import { handleBatchConversion, parseUploadForm } from '@/lib/pdf/route-helpers';
+import { protect } from '@/lib/boas-pdf';
+import { BadRequest, pdfRoute } from '@/lib/pdf/route-helpers';
 
-export async function POST(req: NextRequest) {
-  const formData = await parseUploadForm(req);
-  if (formData instanceof NextResponse) return formData;
-
-  const password = formData.get('password') as string | null;
-  if (!password || password.trim() === '') {
-    return NextResponse.json({ error: 'Provide a password' }, { status: 400 });
-  }
-
-  return handleBatchConversion(formData, {
-    jobType: 'protect',
-    outputContentType: 'application/pdf',
-    outputName: (name) => name,
-    convertOne: () => unavailable('password protection'),
-  });
-}
+export const POST = pdfRoute((form) => {
+  // Not trimmed: spaces are allowed in passwords, and the file must open with exactly what was typed.
+  const password = form.get('password');
+  if (typeof password !== 'string' || !password.trim()) throw new BadRequest('Type a password.');
+  return { type: 'protect', convert: (file) => protect(file, password) };
+});

@@ -8,8 +8,10 @@ export default function WatermarkPdfPage() {
         title="Watermark"
         endpoint="/api/pdf/watermark"
         multiple
-        fields={[{ name: 'watermarkText', label: 'Watermark text', placeholder: 'DRAFT' }]}
-        outputHint="Select more than one PDF to watermark them all with the same text (returned as a .zip)."
+        fields={[
+          { name: 'watermarkText', label: 'Watermark text', placeholder: 'DRAFT' },
+        ]}
+        outputHint="Prints large, see-through text across every page. Choose several PDFs to get a .zip back."
       />
     </ToolPageShell>
   );

@@ -8,8 +8,10 @@ export default function ProtectPdfPage() {
         title="Protect PDF"
         endpoint="/api/pdf/protect"
         multiple
-        fields={[{ name: 'password', label: 'Password', type: 'password', placeholder: 'Choose a password' }]}
-        outputHint="Select more than one PDF to protect them all with the same password (returned as a .zip)."
+        fields={[
+          { name: 'password', label: 'Password', type: 'password' },
+        ]}
+        outputHint="Nobody can open the PDF without this password. Keep it safe: it cannot be recovered."
       />
     </ToolPageShell>
   );

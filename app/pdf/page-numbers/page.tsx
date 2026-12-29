@@ -8,11 +8,11 @@ export default function PageNumbersPage() {
         title="Page Numbers"
         endpoint="/api/pdf/page-numbers"
         multiple
-        outputHint="Select more than one PDF to number them all the same way (returned as a .zip)."
         fields={[
-          { name: 'position', label: 'Position (1=top-left … 9=bottom-right)', type: 'number', defaultValue: '8' },
-          { name: 'startingNumber', label: 'Starting number', type: 'number', defaultValue: '1' },
+          { name: 'position', label: 'Position', type: 'select', defaultValue: '8', options: [{ value: '1', label: 'Top left' }, { value: '2', label: 'Top middle' }, { value: '3', label: 'Top right' }, { value: '7', label: 'Bottom left' }, { value: '8', label: 'Bottom middle' }, { value: '9', label: 'Bottom right' }] },
+          { name: 'startingNumber', label: 'First number', type: 'number', defaultValue: '1', min: 0 },
         ]}
+        outputHint="Adds a number to every page. Choose several PDFs to get a .zip back."
       />
     </ToolPageShell>
   );

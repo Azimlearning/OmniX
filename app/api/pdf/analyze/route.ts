@@ -1,35 +1,17 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db/client';
-import { createJob, updateJobStatus } from '@/lib/db/jobs';
-import { runChain } from '@/lib/providers/router';
+import { NextRequest } from 'next/server';
 import { analyzeDocumentChain } from '@/config/providers';
+import { badRequest, runPdfJob } from '@/lib/pdf/route-helpers';
+import { runChain } from '@/lib/providers/router';
+import { apiCallLedger } from '@/lib/repository/ledger';
 
 export async function POST(req: NextRequest) {
-  let body: { text?: string; instruction?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
+  const body = (await req.json().catch(() => null)) as { text?: unknown; instruction?: unknown } | null;
+  const text = typeof body?.text === 'string' ? body.text.trim() : '';
+  const instruction = typeof body?.instruction === 'string' ? body.instruction.trim() : '';
+  if (!text || !instruction) return badRequest('Paste some text and say what to do with it.');
 
-  const { text, instruction } = body;
-  if (!text || !instruction) {
-    return NextResponse.json({ error: 'text and instruction are required' }, { status: 400 });
-  }
-
-  const job = createJob(db, { module: 'pdf', type: 'analyze' });
-  try {
-    updateJobStatus(db, job.id, 'running');
-    const result = await runChain(analyzeDocumentChain, { text, instruction });
-    const done = updateJobStatus(db, job.id, 'done', {
-      provider: result.provider,
-      cost_estimate: result.costEstimate,
-    });
-    return NextResponse.json({ job: done, result: result.data });
-  } catch (err) {
-    const failed = updateJobStatus(db, job.id, 'failed', {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return NextResponse.json({ job: failed }, { status: 502 });
-  }
+  return runPdfJob('analyze', async (jobId) => {
+    const result = await runChain(analyzeDocumentChain, { text, instruction }, { onAttempt: apiCallLedger(jobId, 'pdf.analyze') });
+    return { provider: result.provider, costEstimate: result.costEstimate, body: { result: result.data } };
+  });
 }

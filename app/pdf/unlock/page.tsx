@@ -8,8 +8,10 @@ export default function UnlockPdfPage() {
         title="Unlock PDF"
         endpoint="/api/pdf/unlock"
         multiple
-        fields={[{ name: 'password', label: 'Current password', type: 'password' }]}
-        outputHint="Select more than one PDF to unlock them all with the same password (returned as a .zip)."
+        fields={[
+          { name: 'password', label: 'Current password', type: 'password', required: false, hint: 'Leave empty if the PDF opens without one but blocks printing or copying.' },
+        ]}
+        outputHint="Removes the password from a PDF you can already open."
       />
     </ToolPageShell>
   );

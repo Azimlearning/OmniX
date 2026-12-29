@@ -1,5 +1,5 @@
-import { FileOpSection } from '@/components/pdf/FileOpSection';
 import { ToolPageShell } from '@/components/tools/ToolPageShell';
+import { FileOpSection } from '@/components/pdf/FileOpSection';
 
 export default function AdjustColoursPage() {
   return (
@@ -9,10 +9,10 @@ export default function AdjustColoursPage() {
         endpoint="/api/pdf/adjust-colours"
         multiple
         fields={[
-          { name: 'brightness', label: 'Brightness (-100 to 100)', type: 'number', defaultValue: '0' },
-          { name: 'contrast', label: 'Contrast (0 to 100)', type: 'number', defaultValue: '20' },
+          { name: 'brightness', label: 'Brightness (-100 to 100)', type: 'number', defaultValue: '0', min: -100, max: 100 },
+          { name: 'contrast', label: 'Contrast (0 to 100)', type: 'number', defaultValue: '20', min: 0, max: 100 },
         ]}
-        outputHint="Applies lightweight PDF blend-mode overlays for brightness and contrast adjustment."
+        outputHint="Makes a faded or dark document easier to read. White paper stays white when you add contrast."
       />
     </ToolPageShell>
   );

@@ -1,16 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { Dropzone } from '@/components/tools/Dropzone';
-
-// No Stirling endpoint exists for this (confirmed against source — Stirling's own newer frontend
-// does this client-side too, not via a REST call), so this is a self-contained browser feature:
-// nothing is ever uploaded. Worker is loaded from a CDN pinned to the installed pdfjs-dist version
-// (6.1.200) rather than bundled — same CDN-first, self-host-if-flaky posture P4 Stage A used for
-// MediaPipe's WASM/model assets.
-GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@6.1.200/build/pdf.worker.min.mjs';
+import { openPdf } from '@/lib/pdf/browser';
 
 const DIFF_THRESHOLD = 32; // per-channel abs difference above which a pixel counts as "different"
 
@@ -88,10 +81,10 @@ export default function ComparePdf() {
     setDiffPercent((diffPixels / (width * height)) * 100);
     setStatus(
       !pageA
-        ? "Document A doesn't have this page (B has more pages)."
+        ? "The first PDF has no page here: the second one is longer."
         : !pageB
-          ? "Document B doesn't have this page (A has more pages)."
-          : 'Rendered — red pixels in the diff view mark where the pages differ.'
+          ? "The second PDF has no page here: the first one is longer."
+          : 'Red marks where the two pages differ.'
     );
   }
 
@@ -104,18 +97,17 @@ export default function ComparePdf() {
     setStatus('Loading documents…');
     setDiffPercent(null);
     try {
-      const [bufA, bufB] = await Promise.all([fileA.arrayBuffer(), fileB.arrayBuffer()]);
-      const [docA, docB] = await Promise.all([
-        getDocument({ data: bufA }).promise,
-        getDocument({ data: bufB }).promise,
-      ]);
+      const [docA, docB] = await Promise.all([openPdf(fileA), openPdf(fileB)]);
+      void docARef.current?.loadingTask.destroy();
+      void docBRef.current?.loadingTask.destroy();
       docARef.current = docA;
       docBRef.current = docB;
       setPageCount(Math.max(docA.numPages, docB.numPages));
       setPageIndex(0);
       await renderPage(0);
     } catch (err) {
-      setStatus(`Failed to load: ${err instanceof Error ? err.message : String(err)}`);
+      setStatus('One of the PDFs could not be opened. It may be locked or damaged: try Unlock PDF or Repair PDF first.');
+      console.error(err);
     } finally {
       setIsBusy(false);
     }
@@ -125,27 +117,31 @@ export default function ComparePdf() {
     if (next < 0 || next >= pageCount || isBusy) return;
     setIsBusy(true);
     setPageIndex(next);
-    await renderPage(next);
-    setIsBusy(false);
+    try {
+      await renderPage(next);
+    } catch (err) {
+      setStatus('This page could not be drawn.');
+      console.error(err);
+    } finally {
+      setIsBusy(false);
+    }
   }
 
   return (
     <section className="tool-panel space-y-3">
       <h2 className="text-lg font-medium">Compare PDF</h2>
-      <p className="text-xs text-gray-500">
-        Renders both PDFs entirely in your browser — neither file is ever uploaded. Differing regions
-        are highlighted red in the diff view (pixel comparison, page by page).
+      <p className="tool-note">
+        Compares two PDFs page by page, in your browser. Neither file is uploaded. Anything that
+        differs shows in red.
       </p>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-sm font-medium">Document A</label>
-          <Dropzone accept="application/pdf" onFilesSelected={(files) => setFileA(files[0] ?? null)}>
+          <Dropzone label="Select first PDF" hint="or drop it here" accept="application/pdf" onFilesSelected={(files) => setFileA(files[0] ?? null)}>
             {fileA && <p className="text-xs text-gray-500">Selected: {fileA.name}</p>}
           </Dropzone>
         </div>
         <div>
-          <label className="block text-sm font-medium">Document B</label>
-          <Dropzone accept="application/pdf" onFilesSelected={(files) => setFileB(files[0] ?? null)}>
+          <Dropzone label="Select second PDF" hint="or drop it here" accept="application/pdf" onFilesSelected={(files) => setFileB(files[0] ?? null)}>
             {fileB && <p className="text-xs text-gray-500">Selected: {fileB.name}</p>}
           </Dropzone>
         </div>
@@ -153,7 +149,7 @@ export default function ComparePdf() {
       <button onClick={handleCompare} disabled={isBusy}>
         {isBusy ? 'Working…' : 'Compare'}
       </button>
-      <p>{status}</p>
+      <p className="tool-status" role="status">{status}</p>
       {diffPercent !== null && (
         <p className="text-sm text-gray-500">~{diffPercent.toFixed(2)}% of this page&rsquo;s pixels differ.</p>
       )}
@@ -182,15 +178,15 @@ export default function ComparePdf() {
       )}
       <div className="grid grid-cols-1 gap-4 overflow-auto sm:grid-cols-3">
         <div>
-          <p className="text-xs font-medium text-gray-500">A</p>
+          <p className="text-xs font-medium text-gray-500">First PDF</p>
           <canvas ref={canvasARef} className="max-w-full border" />
         </div>
         <div>
-          <p className="text-xs font-medium text-gray-500">B</p>
+          <p className="text-xs font-medium text-gray-500">Second PDF</p>
           <canvas ref={canvasBRef} className="max-w-full border" />
         </div>
         <div>
-          <p className="text-xs font-medium text-gray-500">Diff</p>
+          <p className="text-xs font-medium text-gray-500">Differences</p>
           <canvas ref={canvasDiffRef} className="max-w-full border" />
         </div>
       </div>

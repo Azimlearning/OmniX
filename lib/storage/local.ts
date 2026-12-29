@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'fs/promises';
 import { dirname, join, resolve, sep } from 'path';
 import type { AssetStore, StoredAsset } from './types';
+import { contentTypeFor } from './files';
 import { assertAssetKey } from './types';
 
 export function createLocalAssetStore(root: string): AssetStore {
@@ -22,7 +23,7 @@ export function createLocalAssetStore(root: string): AssetStore {
     async get(key) {
       try {
         const data = await readFile(pathFor(key));
-        return { data, contentType: 'application/octet-stream' };
+        return { data, contentType: contentTypeFor(key) };
       } catch (error: unknown) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
         throw error;

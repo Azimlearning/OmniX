@@ -5,11 +5,11 @@ export default function HtmlToPdfPage() {
   return (
     <ToolPageShell module="pdf" moduleLabel="PDF" title="HTML to PDF" backHref="/pdf">
       <FileOpSection
-        title="Convert from HTML"
+        title="HTML to PDF"
         endpoint="/api/pdf/convert-from-html"
-        accept=".html,.zip"
+        accept=".html,.htm,.zip"
         multiple
-        outputHint="Upload an .html file, or a .zip bundling HTML + CSS/images. Select more than one to get a .zip of PDFs back."
+        outputHint="Turns the headings, text, lists and tables of a web page into a clean PDF. It does not copy the page’s design or pictures."
       />
     </ToolPageShell>
   );

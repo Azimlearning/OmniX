@@ -3,12 +3,12 @@ import { FileOpSection } from '@/components/pdf/FileOpSection';
 
 export default function PdfToPdfAPage() {
   return (
-    <ToolPageShell module="pdf" moduleLabel="PDF" title="PDF to PDF/A" backHref="/pdf">
+    <ToolPageShell module="pdf" moduleLabel="PDF" title="PDF for Archiving" backHref="/pdf">
       <FileOpSection
-        title="PDF to PDF/A"
+        title="PDF for Archiving"
         endpoint="/api/pdf/convert-to-pdfa"
         multiple
-        outputHint="Converts to PDF/A, a format designed for long-term archiving. Select more than one PDF for a .zip back."
+        outputHint="Removes scripts and links to outside files, and labels the PDF for long-term storage. It is not a certified PDF/A: if an office asks for one, check the file with a validator such as veraPDF."
       />
     </ToolPageShell>
   );

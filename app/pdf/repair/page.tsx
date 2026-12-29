@@ -8,7 +8,7 @@ export default function RepairPdfPage() {
         title="Repair PDF"
         endpoint="/api/pdf/repair"
         multiple
-        outputHint="Select more than one PDF to repair them all in one pass (returned as a .zip)."
+        outputHint="Rebuilds a PDF that will not open properly. Badly damaged pages may be saved as images."
       />
     </ToolPageShell>
   );

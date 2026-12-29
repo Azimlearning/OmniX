@@ -1,47 +1,31 @@
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { NextRequest, NextResponse } from 'next/server';
+import { STAGED_PREFIX } from '@/lib/pdf/staged';
 
-export const runtime = 'nodejs';
+const MAX_BYTES = 50 * 1024 * 1024;
+const ACCEPTED = /\.(pdf|png|jpe?g|webp|gif|tiff?|avif|docx|xlsx|pptx|rtf|txt|html?|md|markdown|zip|p12|pfx|pem|key|crt|cer)$/i;
 
-const MAX_PDF_BYTES = 50 * 1024 * 1024;
-const INPUT_PREFIXES = ['pdf/merge-inputs/', 'pdf/convert-inputs/'];
+const directUploads = () => process.env.OMNIX_STORAGE_MODE === 'blob' && Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 
-// This route only creates a constrained, short-lived browser upload token. The PDF bytes go
-// directly from the browser to Vercel Blob, never through a Vercel Function request body.
+/** Tells the browser whether large files can go straight to storage. A local install has no need. */
+export async function GET() {
+  return NextResponse.json({ direct: directUploads() });
+}
+
+// Hands the browser a short-lived token that can write one file to one place. The file itself never
+// passes through this server.
 export async function POST(request: NextRequest) {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    return NextResponse.json({ error: 'Large-file storage is not configured' }, { status: 503 });
-  }
-
-  let body: HandleUploadBody;
+  if (!directUploads()) return NextResponse.json({ error: 'Large-file storage is not set up.' }, { status: 503 });
   try {
-    body = (await request.json()) as HandleUploadBody;
-  } catch {
-    return NextResponse.json({ error: 'Invalid upload request' }, { status: 400 });
-  }
-
-  try {
-    const response = await handleUpload({
-      body,
+    return NextResponse.json(await handleUpload({
+      body: (await request.json()) as HandleUploadBody,
       request,
       onBeforeGenerateToken: async (pathname) => {
-        if (!INPUT_PREFIXES.some((prefix) => pathname.startsWith(prefix)) || !pathname.toLowerCase().endsWith('.pdf')) {
-          throw new Error('Only PDF merge inputs may be uploaded here');
-        }
-
-        return {
-          allowedContentTypes: ['application/pdf'],
-          maximumSizeInBytes: MAX_PDF_BYTES,
-          addRandomSuffix: false,
-          tokenPayload: 'omnix-pdf-merge',
-        };
+        if (!pathname.startsWith(STAGED_PREFIX) || !ACCEPTED.test(pathname)) throw new Error('That type of file is not supported.');
+        return { maximumSizeInBytes: MAX_BYTES, addRandomSuffix: false };
       },
-    });
-    return NextResponse.json(response);
+    }));
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Unable to prepare the PDF upload' },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'The upload could not be prepared.' }, { status: 400 });
   }
 }

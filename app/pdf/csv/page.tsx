@@ -8,7 +8,7 @@ export default function PdfToCsvPage() {
         title="PDF to CSV"
         endpoint="/api/pdf/convert-to-csv"
         multiple
-        outputHint="Extracts visible text into CSV rows. Select more than one PDF for a .zip of .csv files."
+        outputHint="Turns each line of the PDF into a row, with columns split where the text is spaced apart."
       />
     </ToolPageShell>
   );

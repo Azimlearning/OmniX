@@ -5,11 +5,13 @@ export default function RedactPdfPage() {
   return (
     <ToolPageShell module="pdf" moduleLabel="PDF" title="Redact PDF" backHref="/pdf">
       <FileOpSection
-        title="Redact"
+        title="Redact PDF"
         endpoint="/api/pdf/redact"
         multiple
-        fields={[{ name: 'listOfText', label: 'Terms to redact (comma-separated)', placeholder: 'confidential,secret' }]}
-        outputHint="Boas covers visible matching text with redaction blocks and sanitizes metadata/actions. Select more than one PDF for a .zip."
+        fields={[
+          { name: 'listOfText', label: 'Words to redact', placeholder: 'confidential, 012-345 6789', hint: 'Separate them with commas. Check the result before you share it.' },
+        ]}
+        outputHint="Permanently removes the words you list and covers them in black. Pages with a match become images, so nothing can be copied from underneath."
       />
     </ToolPageShell>
   );

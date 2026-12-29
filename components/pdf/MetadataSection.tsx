@@ -2,35 +2,56 @@
 
 import { useState } from 'react';
 import { Dropzone } from '@/components/tools/Dropzone';
+import { ToolResult, useToolRun } from './toolRun';
 
-type Values = { title: string; author: string; subject: string; keywords: string };
-const emptyValues: Values = { title: '', author: '', subject: '', keywords: '' };
+const FIELDS = [['title', 'Title'], ['author', 'Author'], ['subject', 'Subject'], ['keywords', 'Keywords (separated by commas)']] as const;
+type Values = Record<(typeof FIELDS)[number][0], string>;
+const EMPTY: Values = { title: '', author: '', subject: '', keywords: '' };
 
 export function MetadataSection() {
   const [file, setFile] = useState<File | null>(null);
-  const [values, setValues] = useState<Values>(emptyValues);
-  const [status, setStatus] = useState('');
-  const [outputPath, setOutputPath] = useState('');
-  const [jobId, setJobId] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [values, setValues] = useState(EMPTY);
+  const { busy, run, reset, fail, ...result } = useToolRun();
 
-  async function submit(action: 'read' | 'write' | 'remove') {
-    if (!file) return setStatus('Select a PDF first.');
-    setBusy(true); setStatus(action === 'read' ? 'Reading metadata…' : action === 'remove' ? 'Removing metadata…' : 'Saving metadata…'); setJobId(''); setOutputPath('');
-    try {
-      const form = new FormData(); form.append('file', file); form.append('action', action);
-      Object.entries(values).forEach(([key, value]) => form.append(key, value));
-      const response = await fetch('/api/pdf/metadata', { method: 'POST', body: form });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? data.job?.error ?? 'Request failed');
-      if (action === 'read') {
-        const next = data.metadata ?? {};
-        setValues({ title: next.title ?? '', author: next.author ?? '', subject: next.subject ?? '', keywords: (next.keywords ?? []).join(', ') });
-        setStatus('Metadata loaded. Edit any field, then save.');
-      } else { setJobId(data.job.id); setOutputPath(data.job.output_path); setStatus(action === 'remove' ? 'Metadata removed.' : 'Metadata saved.'); }
-    } catch (error) { setStatus(`Failed: ${error instanceof Error ? error.message : String(error)}`); }
-    finally { setBusy(false); }
+  async function send(chosen: File | null, action: 'read' | 'write' | 'remove', done: string) {
+    if (!chosen) {
+      fail('Select a PDF first.');
+      return null;
+    }
+    const form = new FormData();
+    form.append('file', chosen);
+    form.append('action', action);
+    if (action === 'write') Object.entries(values).forEach(([name, value]) => form.append(name, value));
+    return run('/api/pdf/metadata', form, done);
   }
 
-  return <section className="tool-panel space-y-3"><h2 className="text-lg font-medium">Change Metadata</h2><p className="text-xs text-gray-500">Read, update, or remove a PDF’s document-information metadata.</p><Dropzone accept="application/pdf" onFilesSelected={(files) => setFile(files[0] ?? null)}>{file && <p className="text-xs text-gray-500">Selected: {file.name}</p>}</Dropzone><button type="button" onClick={() => submit('read')} disabled={busy}>Read metadata</button>{(Object.keys(values) as (keyof Values)[]).map((key) => <label key={key} className="block text-sm capitalize">{key}<input className="mt-1 block w-full border p-2" value={values[key]} onChange={(event) => setValues({ ...values, [key]: event.target.value })} /></label>)}<div className="flex gap-2"><button type="button" onClick={() => submit('write')} disabled={busy}>{busy ? 'Brewing…' : 'Save metadata'}</button><button type="button" onClick={() => submit('remove')} disabled={busy}>Remove metadata</button></div><p>{status}</p>{jobId && <a href={outputPath ? `/api/workspace/download?key=${encodeURIComponent(outputPath)}` : `/api/workspace/download?jobId=${jobId}`} className="result-link">Download result</a>}</section>;
+  // Reads straight away: saving before reading would silently blank out what the file already says.
+  async function choose(chosen: File) {
+    setFile(chosen);
+    setValues(EMPTY);
+    const data = await send(chosen, 'read', 'Change any field, then save.');
+    const found = (data?.metadata ?? {}) as { title?: string; author?: string; subject?: string; keywords?: string[] };
+    setValues({ title: found.title ?? '', author: found.author ?? '', subject: found.subject ?? '', keywords: (found.keywords ?? []).join(', ') });
+  }
+
+  return (
+    <section className="tool-panel space-y-3">
+      <h2 className="text-lg font-medium">Change Metadata</h2>
+      <p className="tool-note">See, change or remove the title, author and other details stored inside a PDF.</p>
+      <Dropzone label="Select PDF" hint="or drop it here" accept="application/pdf" disabled={busy} onFilesSelected={([chosen]) => void choose(chosen)}>
+        {file && <p className="tool-note">Selected: {file.name}</p>}
+      </Dropzone>
+      {FIELDS.map(([name, label]) => (
+        <label key={name} className="block text-sm font-medium">
+          {label}
+          <input className="mt-1 block w-full border p-2" value={values[name]} disabled={busy || !file} onChange={(event) => { setValues({ ...values, [name]: event.target.value }); reset(); }} />
+        </label>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => void send(file, 'write', 'Metadata saved.')} disabled={busy || !file}>{busy ? 'Brewing…' : 'Save metadata'}</button>
+        <button type="button" onClick={() => void send(file, 'remove', 'All metadata removed.')} disabled={busy || !file}>Remove all metadata</button>
+      </div>
+      <ToolResult {...result} />
+    </section>
+  );
 }

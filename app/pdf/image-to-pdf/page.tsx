@@ -7,11 +7,10 @@ export default function ImageToPdfPage() {
       <FileOpSection
         title="JPG to PDF"
         endpoint="/api/pdf/image-to-pdf"
-        fileFieldName="files"
         accept="image/*"
         multiple
         reorderable
-        outputHint="Select one or more images; drag them into the order they should appear as pages."
+        outputHint="Puts each image on its own page. Works with JPG, PNG, WebP, GIF, TIFF and AVIF."
       />
     </ToolPageShell>
   );

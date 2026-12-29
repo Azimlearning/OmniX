@@ -2,15 +2,31 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+/** Moves one item of a list, returning a new list. */
+export function moveItem<T>(items: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return items;
+  const next = [...items];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
+let nextId = 0;
+const ids = new WeakMap<File, number>();
+/** A stable key for a File, so moving it does not redraw its preview. */
+function fileId(file: File): number {
+  if (!ids.has(file)) ids.set(file, ++nextId);
+  return ids.get(file)!;
+}
+
 /**
- * Drag-and-drop reordering for a set of already-selected files (e.g. PDFs to merge, images to
- * combine into one PDF, clips to concatenate). Dragging is the primary interaction; Up/Down
- * buttons stay as the keyboard/accessible fallback — dragging alone isn't operable without a
- * pointer.
+ * Drag-and-drop reordering for a set of already-selected files (PDFs to merge, images to combine
+ * into one PDF, clips to join). Dragging is the primary interaction; the Up and Down buttons do
+ * the same from a keyboard or a phone.
  */
 export function ReorderableFileList({
   files,
   onReorder,
+  onRemove,
   getThumbnail,
   disabled = false,
   label,
@@ -18,79 +34,64 @@ export function ReorderableFileList({
 }: {
   files: File[];
   onReorder: (files: File[]) => void;
-  /** Optional async thumbnail generator (e.g. pdf.js first-page render). Falls back to an
-   * object URL for image files, and a generic icon otherwise. */
+  onRemove?: (file: File) => void;
+  /** Optional async thumbnail generator (e.g. a PDF's first page). Images show themselves, and
+   * anything else shows its file ending. */
   getThumbnail?: (file: File) => Promise<string | null>;
   disabled?: boolean;
   label?: string;
   hint?: string;
 }) {
-  const [thumbnails, setThumbnails] = useState<Record<string, string | null>>({});
+  const [thumbnails, setThumbnails] = useState<Record<number, string | null>>({});
+  const requested = useRef(new Set<number>());
+  const objectUrls = useRef<string[]>([]);
   const dragIndexRef = useRef<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-  const objectUrlsRef = useRef<string[]>([]);
 
   useEffect(() => {
-    let cancelled = false;
-    objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    objectUrlsRef.current = [];
-
-    files.forEach((file, index) => {
-      const key = `${index}-${file.name}-${file.size}`;
-      if (thumbnails[key] !== undefined) return;
-      if (getThumbnail) {
-        getThumbnail(file).then((url) => {
-          if (!cancelled) setThumbnails((current) => ({ ...current, [key]: url }));
-        });
-      } else if (file.type.startsWith('image/')) {
+    for (const file of files) {
+      const id = fileId(file);
+      if (requested.current.has(id)) continue;
+      requested.current.add(id);
+      if (file.type.startsWith('image/')) {
         const url = URL.createObjectURL(file);
-        objectUrlsRef.current.push(url);
-        setThumbnails((current) => ({ ...current, [key]: url }));
-      } else {
-        setThumbnails((current) => ({ ...current, [key]: null }));
+        objectUrls.current.push(url);
+        setThumbnails((current) => ({ ...current, [id]: url }));
+      } else if (getThumbnail) {
+        void getThumbnail(file).then((url) => setThumbnails((current) => ({ ...current, [id]: url })));
       }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }
   }, [files, getThumbnail]);
 
-  useEffect(() => () => objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
+  useEffect(() => {
+    const seen = requested.current;
+    const urls = objectUrls.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.length = 0;
+      seen.clear();
+    };
+  }, []);
 
   if (files.length === 0) return null;
-
-  function moveFile(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= files.length) return;
-    const next = [...files];
-    [next[index], next[target]] = [next[target], next[index]];
-    onReorder(next);
-  }
 
   function handleDrop(targetIndex: number) {
     const from = dragIndexRef.current;
     dragIndexRef.current = null;
     setDragOverIndex(null);
-    if (from === null || from === targetIndex) return;
-    const next = [...files];
-    const [moved] = next.splice(from, 1);
-    next.splice(targetIndex, 0, moved);
-    onReorder(next);
+    if (from !== null) onReorder(moveItem(files, from, targetIndex));
   }
 
   return (
     <div className="reorder-list">
       {label && <p className="reorder-list-label">{label}</p>}
-      {hint && <p className="text-xs text-gray-400">{hint}</p>}
+      {hint && <p className="tool-note">{hint}</p>}
       <ol className="reorder-grid">
         {files.map((file, index) => {
-          const key = `${index}-${file.name}-${file.size}`;
-          const thumbnail = thumbnails[key];
+          const thumbnail = thumbnails[fileId(file)];
           return (
             <li
-              key={key}
+              key={fileId(file)}
               className="reorder-card"
               draggable={!disabled}
               data-drag-over={dragOverIndex === index}
@@ -104,6 +105,7 @@ export function ReorderableFileList({
               onDragLeave={() => setDragOverIndex((current) => (current === index ? null : current))}
               onDrop={(e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 handleDrop(index);
               }}
               onDragEnd={() => {
@@ -117,8 +119,9 @@ export function ReorderableFileList({
               </span>
               <span className="reorder-name" title={file.name}>{file.name}</span>
               <span className="reorder-controls">
-                <button type="button" onClick={() => moveFile(index, -1)} disabled={disabled || index === 0}>Up</button>
-                <button type="button" onClick={() => moveFile(index, 1)} disabled={disabled || index === files.length - 1}>Down</button>
+                <button type="button" aria-label={`Move ${file.name} up`} onClick={() => onReorder(moveItem(files, index, index - 1))} disabled={disabled || index === 0}>Up</button>
+                <button type="button" aria-label={`Move ${file.name} down`} onClick={() => onReorder(moveItem(files, index, index + 1))} disabled={disabled || index === files.length - 1}>Down</button>
+                {onRemove && <button type="button" aria-label={`Remove ${file.name}`} onClick={() => onRemove(file)} disabled={disabled}>×</button>}
               </span>
             </li>
           );

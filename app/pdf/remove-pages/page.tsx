@@ -1,5 +1,5 @@
-import { FileOpSection } from '@/components/pdf/FileOpSection';
 import { ToolPageShell } from '@/components/tools/ToolPageShell';
+import { FileOpSection } from '@/components/pdf/FileOpSection';
 
 export default function RemovePagesPage() {
   return (
@@ -7,8 +7,11 @@ export default function RemovePagesPage() {
       <FileOpSection
         title="Remove Pages"
         endpoint="/api/pdf/remove-pages"
-        fields={[{ name: 'pages', label: 'Pages to remove', placeholder: '1,3-5' }]}
-        outputHint="Create a PDF without the selected pages."
+        multiple
+        fields={[
+          { name: 'pages', label: 'Pages to remove', placeholder: '1,3-5' },
+        ]}
+        outputHint="Makes a new PDF without the pages you choose."
       />
     </ToolPageShell>
   );

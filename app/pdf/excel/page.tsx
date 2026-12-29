@@ -8,8 +8,10 @@ export default function PdfToExcelPage() {
         title="PDF to Excel"
         endpoint="/api/pdf/convert-to-excel"
         multiple
-        fields={[{ name: 'pageNumbers', label: 'Pages (e.g. "all" or "1,3-5")', defaultValue: 'all' }]}
-        outputHint="Extracts tabular data only (one sheet per detected table) — not a full-fidelity converter. A PDF with no tables produces a near-empty workbook. Select more than one PDF for a .zip of .xlsx files."
+        fields={[
+          { name: 'pageNumbers', label: 'Pages', defaultValue: 'all', hint: 'Type all, or pages such as 1,3-5.' },
+        ]}
+        outputHint="Makes one sheet for each page, with text placed in rows and columns. Best with tables."
       />
     </ToolPageShell>
   );

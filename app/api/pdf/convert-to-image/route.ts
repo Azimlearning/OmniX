@@ -1,15 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { unavailable } from '@/lib/boas-pdf';
-import { handleBatchConversion, parseUploadForm, replaceExtension } from '@/lib/pdf/route-helpers';
+import { pdfToImages, type ImageFormat } from '@/lib/boas-pdf';
+import { BadRequest, number, pdfRoute, text } from '@/lib/pdf/route-helpers';
 
-export async function POST(req: NextRequest) {
-  const formData = await parseUploadForm(req);
-  if (formData instanceof NextResponse) return formData;
+const FORMATS: readonly string[] = ['png', 'jpeg', 'webp'] satisfies ImageFormat[];
 
-  return handleBatchConversion(formData, {
-    jobType: 'convert-to-image',
-    outputContentType: 'image/png',
-    outputName: (name) => replaceExtension(name, 'png'),
-    convertOne: () => unavailable('PDF to image'),
-  });
-}
+export const POST = pdfRoute((form) => {
+  const format = text(form, 'format') || 'png';
+  if (!FORMATS.includes(format)) throw new BadRequest('Choose PNG, JPEG or WebP.');
+  const dpi = number(form, 'dpi', 'Resolution', { min: 36, max: 600, fallback: 150 });
+  return { type: 'convert-to-image', convert: (file) => pdfToImages(file, { format: format as ImageFormat, dpi }) };
+});

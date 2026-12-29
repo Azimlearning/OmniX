@@ -8,7 +8,7 @@ export default function CropPdfPage() {
         title="Crop PDF"
         endpoint="/api/pdf/crop"
         multiple
-        outputHint="Auto-detects and trims whitespace margins on every page. Select more than one PDF for a .zip back."
+        outputHint="Trims the empty margins from every page. Choose several PDFs to get a .zip back."
       />
     </ToolPageShell>
   );

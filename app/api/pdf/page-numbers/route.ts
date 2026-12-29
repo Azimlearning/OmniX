@@ -1,23 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { addPageNumbers } from '@/lib/boas-pdf';
-import { handleBatchConversion, parseUploadForm } from '@/lib/pdf/route-helpers';
+import { number, pdfRoute } from '@/lib/pdf/route-helpers';
 
-export async function POST(req: NextRequest) {
-  const formData = await parseUploadForm(req);
-  if (formData instanceof NextResponse) return formData;
-
-  const positionRaw = formData.get('position') as string | null;
-  const startingNumberRaw = formData.get('startingNumber') as string | null;
-  const position = positionRaw ? Number(positionRaw) : undefined;
-  const startingNumber = startingNumberRaw ? Number(startingNumberRaw) : undefined;
-  if (position !== undefined && (!Number.isInteger(position) || position < 1 || position > 9)) {
-    return NextResponse.json({ error: 'position must be an integer 1-9' }, { status: 400 });
-  }
-
-  return handleBatchConversion(formData, {
-    jobType: 'page-numbers',
-    outputContentType: 'application/pdf',
-    outputName: (name) => name,
-    convertOne: (file) => addPageNumbers(file, startingNumber ?? 1),
-  });
-}
+export const POST = pdfRoute((form) => {
+  const position = number(form, 'position', 'Position', { min: 1, max: 9, fallback: 8, integer: true });
+  const first = number(form, 'startingNumber', 'First number', { min: 0, max: 1_000_000, fallback: 1, integer: true });
+  return { type: 'page-numbers', convert: (file) => addPageNumbers(file, first, position) };
+});

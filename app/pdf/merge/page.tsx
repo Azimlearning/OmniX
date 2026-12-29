@@ -5,15 +5,16 @@ export default function MergePdfPage() {
   return (
     <ToolPageShell module="pdf" moduleLabel="PDF" title="Merge PDF" backHref="/pdf">
       <FileOpSection
-        title="Merge PDFs"
+        title="Merge PDF"
         endpoint="/api/pdf/merge"
-        fileFieldName="files"
         multiple
         minFiles={2}
         reorderable
-        directDownload
-        directBlobUpload
-        outputHint="Files upload privately before merging; each PDF can be up to 50 MB. Drag to set the merge order."
+        fields={[
+          { name: 'outputName', label: 'Name for the new file', placeholder: 'merged', required: false },
+          { name: 'bookmarks', label: 'Add a bookmark for each file', type: 'checkbox', hint: 'Bookmarks already in the files are kept underneath.' },
+        ]}
+        outputHint="Joins PDFs into one, in the order shown. Drag to change it."
       />
     </ToolPageShell>
   );

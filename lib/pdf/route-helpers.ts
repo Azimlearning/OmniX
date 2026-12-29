@@ -1,133 +1,182 @@
-import JSZip from 'jszip';
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db/client';
-import { createJob, updateJobStatus } from '@/lib/db/jobs';
+import { BoasInputError, baseName, zipFiles, type BoasPdfFile } from '@/lib/boas-pdf';
+import { jobRepository } from '@/lib/repository';
 import { assetStore, assertAssetKey } from '@/lib/storage';
-import type { BoasPdfFile } from '@/lib/boas-pdf';
-import { BoasCapabilityError } from '@/lib/boas-pdf';
+import { contentTypeFor, safeFileName } from '@/lib/storage/files';
+import { STAGED_PREFIX, stagedFileName } from './staged';
 
 const MAX_BATCH_FILES = 20;
 
-// A Request body can only be read once. Routes that need to inspect an extra field (e.g. an "ocr"
-// checkbox) before calling handleBatchConversion must parse the form themselves — this shared
-// parser keeps the "Invalid form data" 400 response consistent with every other route.
-export async function parseUploadForm(req: NextRequest): Promise<FormData | NextResponse> {
-  try {
-    return await req.formData();
-  } catch {
-    return NextResponse.json({ error: 'Invalid form data' }, { status: 400 });
+export interface OutputFile {
+  name: string;
+  data: Buffer;
+}
+
+export interface Upload {
+  name: string;
+  read: () => Promise<BoasPdfFile>;
+}
+
+/** Thrown while reading a form: the request itself is wrong, so nothing is recorded as a job. */
+export class BadRequest extends Error {}
+
+export function badRequest(error: string) {
+  return NextResponse.json({ error }, { status: 400 });
+}
+
+export function replaceExtension(inputName: string, extension: string): string {
+  return `${baseName(inputName)}.${extension}`;
+}
+
+export function text(form: FormData, field: string): string {
+  const value = form.get(field);
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+/** Reads a number field. An empty field means the fallback, and a typed 0 stays 0. */
+export function number(form: FormData, field: string, label: string, rule: { min: number; max: number; fallback?: number; integer?: boolean }): number {
+  const raw = text(form, field);
+  const value = raw === '' ? rule.fallback : Number(raw);
+  if (value === undefined || !Number.isFinite(value) || value < rule.min || value > rule.max || (rule.integer && !Number.isInteger(value))) {
+    throw new BadRequest(`${label} must be a ${rule.integer ? 'whole ' : ''}number from ${rule.min} to ${rule.max}.`);
   }
+  return value;
 }
 
-export function replaceExtension(inputName: string, newExt: string): string {
-  const dot = inputName.lastIndexOf('.');
-  const base = dot === -1 ? inputName : inputName.slice(0, dot);
-  return `${base}.${newExt}`;
+/**
+ * The files sent under `field`. Small ones arrive in the form itself. Large ones on a hosted
+ * install go from the browser straight to storage, and the form carries their keys instead.
+ */
+export function uploads(form: FormData, field = 'file'): Upload[] {
+  const sent = form.getAll(field).filter((value): value is File => typeof value !== 'string' && value.size > 0);
+  const staged = form.getAll(`${field}Key`).filter((value): value is string => typeof value === 'string' && value !== '');
+  return [
+    ...sent.map((file) => {
+      const name = safeFileName(file.name);
+      return { name, read: async () => ({ name, buffer: Buffer.from(await file.arrayBuffer()), mimeType: file.type || undefined }) };
+    }),
+    ...staged.map((key) => {
+      if (!key.startsWith(STAGED_PREFIX)) throw new BadRequest('An uploaded file could not be found. Upload it again.');
+      const name = safeFileName(stagedFileName(key));
+      return {
+        name,
+        read: async () => {
+          assertAssetKey(key);
+          const asset = await assetStore().get(key);
+          if (!asset) throw new BoasInputError(`${name} is no longer available. Upload it again.`);
+          return { name, buffer: asset.data, mimeType: asset.contentType };
+        },
+      };
+    }),
+  ];
 }
 
-function dedupeName(name: string, seen: Map<string, number>): string {
-  const count = seen.get(name) ?? 0;
-  seen.set(name, count + 1);
-  if (count === 0) return name;
-  const dot = name.lastIndexOf('.');
-  return dot === -1 ? `${name}-${count}` : `${name.slice(0, dot)}-${count}${name.slice(dot)}`;
+export function oneUpload(form: FormData, field: string, missing: string): Upload {
+  const [upload] = uploads(form, field);
+  if (!upload) throw new BadRequest(missing);
+  return upload;
 }
 
-interface BatchConversionOptions {
-  /** job.type in the ledger, also used as the output storage folder — e.g. 'convert-to-word'. */
-  jobType: string;
-  fileFieldName?: string;
-  outputContentType: string;
-  /** Rewrite an input filename ("report.pdf") into the output filename ("report.docx"). */
-  outputName: (inputName: string) => string;
-  convertOne: (file: BoasPdfFile) => Promise<Buffer>;
-  maxFiles?: number;
+async function discardStaged(form: FormData) {
+  const keys = [...form].flatMap(([field, value]) => (field.endsWith('Key') && typeof value === 'string' && value.startsWith(STAGED_PREFIX) ? [value] : []));
+  await Promise.allSettled(keys.map(async (key) => {
+    assertAssetKey(key);
+    await assetStore().remove(key);
+  }));
 }
 
-type InputFile = { name: string; buffer: Buffer; mimeType?: string };
-
-async function convertBatchFiles(files: InputFile[], opts: BatchConversionOptions) {
-  if (files.length === 0) {
-    return NextResponse.json({ error: 'Provide at least one file' }, { status: 400 });
-  }
-  const maxFiles = opts.maxFiles ?? MAX_BATCH_FILES;
-  if (files.length > maxFiles) {
-    return NextResponse.json({ error: `Convert up to ${maxFiles} files at a time` }, { status: 400 });
-  }
-
-  const job = createJob(db, { module: 'pdf', type: opts.jobType });
-  try {
-    updateJobStatus(db, job.id, 'running');
-
-    const outputs: { name: string; buffer: Buffer }[] = [];
-    for (const file of files) {
-      const converted = await opts.convertOne(file);
-      outputs.push({ name: opts.outputName(file.name), buffer: converted });
+/** A POST handler for a form with uploads. Files staged in storage are gone once it has answered. */
+export function formRoute(handle: (form: FormData) => Promise<Response>) {
+  return async function POST(req: NextRequest): Promise<Response> {
+    let form: FormData;
+    try {
+      form = await req.formData();
+    } catch {
+      return badRequest('The upload could not be read. The files may be too large: try fewer or smaller ones.');
     }
-
-    const store = assetStore();
-    let key: string;
-    let contentType: string;
-
-    if (outputs.length === 1) {
-      contentType = opts.outputContentType;
-      key = `pdf/${opts.jobType}/${job.id}/${outputs[0].name}`;
-      await store.put({ key, data: outputs[0].buffer, contentType, access: 'private' });
-    } else {
-      const zip = new JSZip();
-      const seen = new Map<string, number>();
-      for (const out of outputs) zip.file(dedupeName(out.name, seen), out.buffer);
-      const zipped = await zip.generateAsync({ type: 'nodebuffer' });
-      contentType = 'application/zip';
-      key = `pdf/${opts.jobType}/${job.id}/${opts.jobType}-batch.zip`;
-      await store.put({ key, data: zipped, contentType, access: 'private' });
+    try {
+      return await handle(form);
+    } catch (error) {
+      if (error instanceof BadRequest) return badRequest(error.message);
+      throw error;
+    } finally {
+      await discardStaged(form);
     }
-
-    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'boas-pdf' });
-    return NextResponse.json({ job: done });
-  } catch (err) {
-    const failed = updateJobStatus(db, job.id, 'failed', {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return NextResponse.json({ job: failed }, { status: err instanceof BoasCapabilityError ? 501 : 502 });
-  }
+  };
 }
 
-// Shared body for every Boas-backed "convert each uploaded file independently" route (word,
-// PowerPoint, Excel, Markdown, OCR, compress, rotate, watermark, ...). Multiple files run through
-// convertOne one at a time and are zipped together; a single file is stored as-is. Output always
-// goes through assetStore() (Blob in production, local disk in dev) so the result is downloadable
-// via /api/workspace/download?jobId=... in both environments — see ADR-027.
-export async function handleBatchConversion(formData: FormData, opts: BatchConversionOptions) {
-  const files = formData.getAll(opts.fileFieldName ?? 'file').filter((f): f is File => f instanceof File);
-  return convertBatchFiles(
-    await Promise.all(files.map(async (file) => ({ name: file.name, buffer: Buffer.from(await file.arrayBuffer()), mimeType: file.type || undefined }))),
-    opts,
-  );
-}
-
-export async function handleBatchBlobConversion(
-  assetKeys: unknown[],
-  inputPrefix: string,
-  opts: BatchConversionOptions,
-) {
-  if (!assetKeys.every((key): key is string => typeof key === 'string' && key.startsWith(inputPrefix))) {
-    return NextResponse.json({ error: 'Invalid PDF conversion input' }, { status: 400 });
-  }
-  const store = assetStore();
+/**
+ * Runs one PDF operation as a job in the ledger. The work returns the files it made (stored for
+ * download, zipped when there are several) and any extra fields for the response.
+ */
+export async function runPdfJob(
+  type: string,
+  work: (jobId: string) => Promise<{ files?: OutputFile[]; zipName?: string; provider?: string; costEstimate?: number; body?: Record<string, unknown> }>,
+): Promise<NextResponse> {
+  const jobs = jobRepository();
+  const job = await jobs.create({ module: 'pdf', type });
   try {
-    const files = await Promise.all(assetKeys.map(async (key) => {
-      assertAssetKey(key);
-      const asset = await store.get(key);
-      if (!asset || asset.contentType !== 'application/pdf') throw new Error('A selected PDF upload is unavailable');
-      const uploadedName = key.slice(inputPrefix.length);
-      const name = uploadedName.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i, '');
-      return { name, buffer: asset.data, mimeType: asset.contentType };
-    }));
-    return await convertBatchFiles(files, opts);
-  } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 422 });
-  } finally {
-    await Promise.allSettled(assetKeys.filter((key): key is string => typeof key === 'string').map((key) => store.remove(key)));
+    await jobs.updateStatus(job.id, 'running');
+    const { files = [], zipName, provider = 'boas-pdf', costEstimate, body } = await work(job.id);
+    let outputAssetKey: string | undefined;
+    if (files.length) {
+      const output = files.length === 1 && !zipName ? files[0] : { name: zipName ?? `${type}.zip`, data: await zipFiles(files) };
+      const name = safeFileName(output.name);
+      outputAssetKey = `pdf/${type}/${job.id}/${name}`;
+      await assetStore().put({ key: outputAssetKey, data: output.data, contentType: contentTypeFor(name), access: 'private' });
+    }
+    const done = await jobs.updateStatus(job.id, 'done', { outputAssetKey, provider, costEstimate });
+    return NextResponse.json({ job: done, ...body });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const failed = await jobs.updateStatus(job.id, 'failed', { error: message });
+    if (!(error instanceof BoasInputError)) console.error(`PDF ${type} failed`, error);
+    return NextResponse.json({ job: failed, error: message }, { status: error instanceof BoasInputError ? 422 : 500 });
   }
+}
+
+export interface PdfTool {
+  /** job.type in the ledger, also the storage folder, e.g. 'convert-to-word'. */
+  type: string;
+  /** Rewrites "report.pdf" into the name of the result. Leave out to keep the name. */
+  outputName?: (inputName: string) => string;
+  /** File endings this tool reads. Defaults to PDF. */
+  accepts?: RegExp;
+  /** One result, or several named files for operations such as PDF to image. */
+  convert: (file: BoasPdfFile) => Promise<Buffer | OutputFile[]>;
+}
+
+async function convertEach(form: FormData, tool: PdfTool) {
+  const files = uploads(form);
+  if (!files.length) throw new BadRequest('Choose at least one file.');
+  if (files.length > MAX_BATCH_FILES) throw new BadRequest(`Choose up to ${MAX_BATCH_FILES} files at a time.`);
+  const wrong = files.find((file) => !(tool.accepts ?? /\.pdf$/i).test(file.name));
+  if (wrong) throw new BadRequest(`${wrong.name} is not a type of file this tool can read.`);
+
+  return runPdfJob(tool.type, async () => {
+    const outputs: OutputFile[] = [];
+    let several = false;
+    // One at a time: large documents side by side would run a small server out of memory.
+    for (const upload of files) {
+      try {
+        const result = await tool.convert(await upload.read());
+        if (Array.isArray(result)) {
+          several ||= result.length > 1;
+          outputs.push(...result);
+        } else {
+          outputs.push({ name: tool.outputName?.(upload.name) ?? upload.name, data: result });
+        }
+      } catch (error) {
+        // In a batch, say which file stopped it.
+        if (error instanceof BoasInputError && files.length > 1) throw new BoasInputError(`${upload.name}: ${error.message}`);
+        throw error;
+      }
+    }
+    return { files: outputs, zipName: several && files.length === 1 ? `${baseName(files[0].name)}-${tool.type}.zip` : undefined };
+  });
+}
+
+/** The POST handler for a tool that turns each uploaded file into a result of its own. */
+export function pdfRoute(tool: PdfTool | ((form: FormData) => PdfTool | Promise<PdfTool>)) {
+  return formRoute(async (form) => convertEach(form, typeof tool === 'function' ? await tool(form) : tool));
 }

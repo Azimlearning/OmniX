@@ -1,49 +1,18 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db/client';
-import { createJob, updateJobStatus } from '@/lib/db/jobs';
 import { fillForm } from '@/lib/boas-pdf';
-import { assetStore } from '@/lib/storage';
+import { BadRequest, pdfRoute, text } from '@/lib/pdf/route-helpers';
 
-export async function POST(req: NextRequest) {
-  let formData: FormData;
+function readValues(raw: string): Record<string, unknown> {
   try {
-    formData = await req.formData();
+    const values: unknown = JSON.parse(raw);
+    if (values && typeof values === 'object' && !Array.isArray(values)) return values as Record<string, unknown>;
   } catch {
-    return NextResponse.json({ error: 'Invalid form data' }, { status: 400 });
+    // Reported below with everything else that is not a set of answers.
   }
-
-  const file = formData.get('file') as File | null;
-  const valuesRaw = formData.get('values') as string | null;
-  const flatten = (formData.get('flatten') as string | null) === 'true';
-  if (!file || !valuesRaw) {
-    return NextResponse.json(
-      { error: 'Provide a PDF file and a values JSON object of field name -> value' },
-      { status: 400 }
-    );
-  }
-
-  let values: Record<string, string>;
-  try {
-    values = JSON.parse(valuesRaw);
-  } catch {
-    return NextResponse.json({ error: 'values must be valid JSON (field name -> value)' }, { status: 400 });
-  }
-
-  const job = createJob(db, { module: 'pdf', type: 'form-fill' });
-  try {
-    updateJobStatus(db, job.id, 'running');
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const filled = await fillForm({ name: file.name, buffer }, values, flatten);
-
-    const key = `pdf/form-fill/${job.id}/${file.name}`;
-    await assetStore().put({ key, data: filled, contentType: 'application/pdf', access: 'private' });
-
-    const done = updateJobStatus(db, job.id, 'done', { output_path: key, provider: 'boas-pdf' });
-    return NextResponse.json({ job: done });
-  } catch (err) {
-    const failed = updateJobStatus(db, job.id, 'failed', {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return NextResponse.json({ job: failed }, { status: 502 });
-  }
+  throw new BadRequest('The answers could not be read. Load the form again.');
 }
+
+export const POST = pdfRoute((form) => {
+  const values = readValues(text(form, 'values'));
+  const flatten = text(form, 'flatten') === 'true';
+  return { type: 'form-fill', convert: (file) => fillForm(file, values, flatten) };
+});
