@@ -22,6 +22,11 @@ dist/
 .playwright-mcp/
 omnix.db
 workspace/
+# Keep the API namespace named "workspace" in source control; only runtime workspace data is ignored.
+!app/api/
+!app/api/workspace/
+!app/api/workspace/download/
+!app/api/workspace/download/route.ts
 *.log
 
 # OS / editor

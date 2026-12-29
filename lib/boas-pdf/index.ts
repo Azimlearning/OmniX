@@ -1,6 +1,7 @@
 import { BlendMode, PDFCheckBox, PDFDocument, PDFDropdown, PDFName, PDFOptionList, PDFTextField, degrees, rgb, StandardFonts } from 'pdf-lib';
 import JSZip from 'jszip';
 import { createRequire } from 'module';
+import { dirname, join } from 'path';
 
 const requireForBoas = createRequire(import.meta.url);
 
@@ -201,8 +202,18 @@ export async function permissionReport(file: BoasPdfFile): Promise<Buffer> {
 
 async function loadPdfJsDocument(file: BoasPdfFile) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdfjsBuildPath = requireForBoas.resolve('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdfjsRoot = dirname(dirname(dirname(pdfjsBuildPath)));
   pdfjs.GlobalWorkerOptions.workerSrc = requireForBoas.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
-  return pdfjs.getDocument({ data: new Uint8Array(file.buffer) }).promise;
+  return pdfjs.getDocument({
+    data: new Uint8Array(file.buffer),
+    // CID/encoded-font PDFs need the bundled CMaps to resolve glyph ids to real Unicode text.
+    // Disable worker fetches so PDF.js uses its Node filesystem factories in Vercel functions.
+    cMapUrl: `${join(pdfjsRoot, 'cmaps').replaceAll('\\', '/')}/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${join(pdfjsRoot, 'standard_fonts').replaceAll('\\', '/')}/`,
+    useWorkerFetch: false,
+  }).promise;
 }
 
 export async function extractText(file: BoasPdfFile): Promise<string> {
@@ -734,6 +745,24 @@ export async function split(file: BoasPdfFile, splitAfterPages: number[]): Promi
     const pages = await output.copyPages(source, indices);
     pages.forEach((page) => output.addPage(page));
     zip.file(`${file.name.replace(/\.pdf$/i, '')}-part-${part + 1}.pdf`, await output.save());
+  }
+  return Buffer.from(await zip.generateAsync({ type: 'nodebuffer' }));
+}
+
+/** Export only the requested inclusive page ranges, one PDF per range. */
+export async function splitRanges(file: BoasPdfFile, ranges: Array<{ from: number; to: number }>): Promise<Buffer> {
+  const source = await load(file);
+  const total = source.getPageCount();
+  if (!ranges.length || ranges.some(({ from, to }) => !Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to > total)) {
+    throw new Error(`Each range must be between 1 and ${total}`);
+  }
+  const zip = new JSZip();
+  const base = file.name.replace(/\.pdf$/i, '') || 'document';
+  for (const [index, { from, to }] of ranges.entries()) {
+    const output = await PDFDocument.create();
+    const indices = Array.from({ length: to - from + 1 }, (_, offset) => from - 1 + offset);
+    (await output.copyPages(source, indices)).forEach((page) => output.addPage(page));
+    zip.file(`${base}-pages-${from}-${to}${ranges.length > 1 ? `-${index + 1}` : ''}.pdf`, await output.save());
   }
   return Buffer.from(await zip.generateAsync({ type: 'nodebuffer' }));
 }

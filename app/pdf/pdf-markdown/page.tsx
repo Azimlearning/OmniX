@@ -8,6 +8,9 @@ export default function PdfToMarkdownPage() {
         title="PDF to Markdown"
         endpoint="/api/pdf/convert-to-markdown"
         multiple
+        directBlobUpload
+        blobInputPrefix="pdf/convert-inputs/"
+        blobResponse="job"
         outputHint="Output is a .md file (a .zip of .md files if you select more than one PDF)."
       />
     </ToolPageShell>

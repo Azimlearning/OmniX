@@ -140,7 +140,7 @@ export function SignSection() {
       <p>{status}</p>
       {jobId && (
         <a
-          href={`/api/workspace/download?jobId=${jobId}`}
+          href={outputPath ? `/api/workspace/download?key=${encodeURIComponent(outputPath)}` : `/api/workspace/download?jobId=${jobId}`}
           className="result-link"
         >
           Download result

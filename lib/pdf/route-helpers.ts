@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { createJob, updateJobStatus } from '@/lib/db/jobs';
-import { assetStore } from '@/lib/storage';
+import { assetStore, assertAssetKey } from '@/lib/storage';
 import type { BoasPdfFile } from '@/lib/boas-pdf';
 import { BoasCapabilityError } from '@/lib/boas-pdf';
 
@@ -44,13 +44,9 @@ interface BatchConversionOptions {
   maxFiles?: number;
 }
 
-// Shared body for every Boas-backed "convert each uploaded file independently" route (word,
-// PowerPoint, Excel, Markdown, OCR, compress, rotate, watermark, ...). Multiple files run through
-// convertOne one at a time and are zipped together; a single file is stored as-is. Output always
-// goes through assetStore() (Blob in production, local disk in dev) so the result is downloadable
-// via /api/workspace/download?jobId=... in both environments — see ADR-027.
-export async function handleBatchConversion(formData: FormData, opts: BatchConversionOptions) {
-  const files = formData.getAll(opts.fileFieldName ?? 'file').filter((f): f is File => f instanceof File);
+type InputFile = { name: string; buffer: Buffer; mimeType?: string };
+
+async function convertBatchFiles(files: InputFile[], opts: BatchConversionOptions) {
   if (files.length === 0) {
     return NextResponse.json({ error: 'Provide at least one file' }, { status: 400 });
   }
@@ -65,8 +61,7 @@ export async function handleBatchConversion(formData: FormData, opts: BatchConve
 
     const outputs: { name: string; buffer: Buffer }[] = [];
     for (const file of files) {
-      const buffer = Buffer.from(await file.arrayBuffer());
-      const converted = await opts.convertOne({ name: file.name, buffer, mimeType: file.type || undefined });
+      const converted = await opts.convertOne(file);
       outputs.push({ name: opts.outputName(file.name), buffer: converted });
     }
 
@@ -95,5 +90,44 @@ export async function handleBatchConversion(formData: FormData, opts: BatchConve
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json({ job: failed }, { status: err instanceof BoasCapabilityError ? 501 : 502 });
+  }
+}
+
+// Shared body for every Boas-backed "convert each uploaded file independently" route (word,
+// PowerPoint, Excel, Markdown, OCR, compress, rotate, watermark, ...). Multiple files run through
+// convertOne one at a time and are zipped together; a single file is stored as-is. Output always
+// goes through assetStore() (Blob in production, local disk in dev) so the result is downloadable
+// via /api/workspace/download?jobId=... in both environments — see ADR-027.
+export async function handleBatchConversion(formData: FormData, opts: BatchConversionOptions) {
+  const files = formData.getAll(opts.fileFieldName ?? 'file').filter((f): f is File => f instanceof File);
+  return convertBatchFiles(
+    await Promise.all(files.map(async (file) => ({ name: file.name, buffer: Buffer.from(await file.arrayBuffer()), mimeType: file.type || undefined }))),
+    opts,
+  );
+}
+
+export async function handleBatchBlobConversion(
+  assetKeys: unknown[],
+  inputPrefix: string,
+  opts: BatchConversionOptions,
+) {
+  if (!assetKeys.every((key): key is string => typeof key === 'string' && key.startsWith(inputPrefix))) {
+    return NextResponse.json({ error: 'Invalid PDF conversion input' }, { status: 400 });
+  }
+  const store = assetStore();
+  try {
+    const files = await Promise.all(assetKeys.map(async (key) => {
+      assertAssetKey(key);
+      const asset = await store.get(key);
+      if (!asset || asset.contentType !== 'application/pdf') throw new Error('A selected PDF upload is unavailable');
+      const uploadedName = key.slice(inputPrefix.length);
+      const name = uploadedName.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i, '');
+      return { name, buffer: asset.data, mimeType: asset.contentType };
+    }));
+    return await convertBatchFiles(files, opts);
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 422 });
+  } finally {
+    await Promise.allSettled(assetKeys.filter((key): key is string => typeof key === 'string').map((key) => store.remove(key)));
   }
 }

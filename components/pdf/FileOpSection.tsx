@@ -48,6 +48,8 @@ export function FileOpSection({
   outputHint,
   directDownload = false,
   directBlobUpload = false,
+  blobInputPrefix = 'pdf/merge-inputs/',
+  blobResponse = 'download',
 }: {
   title: string;
   endpoint: string;
@@ -61,6 +63,8 @@ export function FileOpSection({
   outputHint?: string;
   directDownload?: boolean;
   directBlobUpload?: boolean;
+  blobInputPrefix?: string;
+  blobResponse?: 'download' | 'job';
 }) {
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -92,7 +96,7 @@ export function FileOpSection({
       if (directBlobUpload) {
         const uploaded = await Promise.all(
           selectedFiles.map((file, index) =>
-            upload(`pdf/merge-inputs/${crypto.randomUUID()}-${safePdfFilename(file.name)}`, file, {
+            upload(`${blobInputPrefix}${crypto.randomUUID()}-${safePdfFilename(file.name)}`, file, {
               access: 'private',
               handleUploadUrl: '/api/pdf/upload',
               multipart: true,
@@ -102,7 +106,7 @@ export function FileOpSection({
             }),
           ),
         );
-        setStatus('Merging PDFs…');
+        setStatus(blobResponse === 'job' ? 'Converting PDFs…' : 'Merging PDFs…');
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -112,6 +116,16 @@ export function FileOpSection({
           }),
         });
         const data = await res.json().catch(() => ({ error: 'Unable to merge PDFs' }));
+        if (blobResponse === 'job') {
+          if (!res.ok || !data.job?.id || !data.job.output_path) {
+            setStatus(`Failed: ${data.error ?? data.job?.error ?? 'Unable to convert PDFs'}`);
+            return;
+          }
+          setStatus('Batch ready.');
+          setOutputPath(data.job.output_path);
+          setJobId(data.job.id);
+          return;
+        }
         if (!res.ok || !data.downloadUrl) {
           setStatus(`Failed: ${data.error ?? 'Unable to merge PDFs'}`);
           return;
@@ -144,7 +158,7 @@ export function FileOpSection({
       // A proxy, deployment error page, or a stale dev server can return HTML here. Do not turn
       // that into the unhelpful "Unexpected token '<'" network error shown to the user.
       const responseText = await res.text();
-      type JobResponse = { job?: { id?: string; output_path?: string; error?: string }; error?: string };
+      type JobResponse = { job?: { id?: string; output_path?: string; error?: string }; error?: string; downloadUrl?: string };
       let data: JobResponse = {};
       try {
         data = JSON.parse(responseText) as JobResponse;
@@ -251,7 +265,9 @@ export function FileOpSection({
       <p>{status}</p>
       {jobId && (
         <a
-          href={`/api/workspace/download?jobId=${jobId}`}
+          href={outputPath
+            ? `/api/workspace/download?key=${encodeURIComponent(outputPath)}`
+            : `/api/workspace/download?jobId=${jobId}`}
           className="result-link"
         >
           Download result

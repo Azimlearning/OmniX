@@ -100,6 +100,8 @@ test('Boas extracts text and produces portable export formats', async () => {
   expect((await pdfToDocx(file)).subarray(0, 2).toString()).toBe('PK');
   expect((await pdfToXlsx(file)).subarray(0, 2).toString()).toBe('PK');
   expect((await textToPdf('Hello from Boas')).subarray(0, 4).toString()).toBe('%PDF');
+  const unicodePdf = await textToPdf('Résumé — café naïve');
+  expect(await extractText({ name: 'unicode.pdf', buffer: unicodePdf })).toContain('Résumé');
   expect((await officeToPdf({ name: 'notes.txt', buffer: Buffer.from('Office text') })).subarray(0, 4).toString()).toBe('%PDF');
   const zip = new JSZip();
   zip.file('index.html', '<h1>HTML ZIP</h1>');

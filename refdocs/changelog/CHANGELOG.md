@@ -13,6 +13,23 @@ Entry format:
 
 ---
 
+### 2026-08-10 — Fix garbled PDF-to-Markdown text extraction
+- **Changed:** Configured Boas-PDF's PDF.js Node extractor with the packaged CMaps and standard-font data, including explicit Node filesystem factories. This fixes CID/encoded-font PDFs that were exporting glyph-mapped garbage instead of readable Unicode text. Added an accented-Unicode regression assertion.
+- **Verified:** `bunx tsc --noEmit`, Boas-PDF tests (9/9, 48 assertions), and `bun run build` passed. Production deployment `dpl_2PadVvj46RqvboKmirzYRs7dxPEv` completed `READY` and was promoted to `https://omnix-phi.vercel.app`.
+- **Known issues / next steps:** Image-only/scanned PDFs still need OCR; PDF.js can only extract an embedded text layer.
+
+### 2026-08-10 — Correct stale Vercel client deployment for PDF-to-Markdown
+- **Changed:** Investigated the repeated HTTP 413 report and confirmed the live browser was still using the multipart client path, not the direct-Blob code. Forced a cache-free production deployment so the current `FileOpSection` and PDF-to-Markdown page are included.
+- **Verified:** Vercel deployment `dpl_E5BL6Av2wgrwRKeF3Ai55tPjR495` completed `READY` and aliases `https://omnix-phi.vercel.app`. Build completed successfully with TypeScript validation and `/api/pdf/convert-to-markdown` plus `/api/pdf/upload` registered.
+- **Known issues / next steps:** The owner-authenticated browser must hard-refresh the page so it loads the new client bundle; conversion itself still requires a real authenticated Blob upload test.
+
+### 2026-08-09 — Fix PDF-to-Markdown production 413 and redeploy to Vercel
+- **Changed:** PDF-to-Markdown now stages selected PDFs through direct browser-to-Vercel-Blob uploads and sends only asset keys to `/api/pdf/convert-to-markdown`. Added the shared Blob batch-conversion helper, staged-input validation/cleanup, and the `pdf/convert-inputs/` upload prefix. Multipart upload remains available for local development and compatibility.
+- **Decided:** Reuse the existing Merge PDF direct-Blob pattern because the failure occurred before the route handler: Vercel rejected the combined multipart request with HTTP 413. The conversion route keeps the existing job ledger and private workspace download contract.
+- **Deviations:** None; the fix is scoped to the failing production upload path and preserves the existing local multipart fallback.
+- **Verified:** `bunx tsc --noEmit` passed; focused PDF/Boas tests passed (10/10); Vercel production deployment `dpl_14fBPPYoSqyoUQzHxpE2FNSo6HkB` completed with status Ready. The live `/pdf/pdf-markdown` page returned HTTP 200 through both its deployment URL and `https://omnix-phi.vercel.app`.
+- **Known issues / next steps:** A non-fatal existing Turbopack NFT trace warning remains for the dynamic workspace download reader. A real multi-file conversion should still be exercised with production Blob credentials and representative PDFs.
+
 ### 2026-07-27 — Logged the Boas-PDF migration properly; planned the remaining capability gaps
 - **Changed:** The prior two sessions shipped the Stirling→Boas-PDF migration and a ~30-tool
   expansion batch without the mandatory paper trail — this session is that paper trail. Added

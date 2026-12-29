@@ -17,6 +17,7 @@ export function OverlayPdfSection() {
   const [overlay, setOverlay] = useState<File | null>(null);
   const [opacity, setOpacity] = useState('100');
   const [status, setStatus] = useState('');
+  const [outputPath, setOutputPath] = useState('');
   const [jobId, setJobId] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -29,6 +30,7 @@ export function OverlayPdfSection() {
     setBusy(true);
     setStatus('Brewing...');
     setJobId('');
+    setOutputPath('');
 
     try {
       const form = new FormData();
@@ -41,6 +43,7 @@ export function OverlayPdfSection() {
       if (!res.ok) throw new Error(data.error ?? data.job?.error ?? 'Unable to overlay PDF');
 
       setJobId(data.job.id);
+      setOutputPath(data.job.output_path);
       setStatus('Overlay applied.');
     } catch (error) {
       setStatus(`Failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -72,7 +75,7 @@ export function OverlayPdfSection() {
       </label>
       <button type="button" disabled={busy} onClick={submit}>{busy ? 'Brewing...' : 'Brew'}</button>
       <p>{status}</p>
-      {jobId && <a href={`/api/workspace/download?jobId=${jobId}`} className="result-link">Download result</a>}
+      {jobId && <a href={outputPath ? `/api/workspace/download?key=${encodeURIComponent(outputPath)}` : `/api/workspace/download?jobId=${jobId}`} className="result-link">Download result</a>}
     </section>
   );
 }

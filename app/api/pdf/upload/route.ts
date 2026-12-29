@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export const runtime = 'nodejs';
 
 const MAX_PDF_BYTES = 50 * 1024 * 1024;
-const INPUT_PREFIX = 'pdf/merge-inputs/';
+const INPUT_PREFIXES = ['pdf/merge-inputs/', 'pdf/convert-inputs/'];
 
 // This route only creates a constrained, short-lived browser upload token. The PDF bytes go
 // directly from the browser to Vercel Blob, never through a Vercel Function request body.
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
       body,
       request,
       onBeforeGenerateToken: async (pathname) => {
-        if (!pathname.startsWith(INPUT_PREFIX) || !pathname.toLowerCase().endsWith('.pdf')) {
+        if (!INPUT_PREFIXES.some((prefix) => pathname.startsWith(prefix)) || !pathname.toLowerCase().endsWith('.pdf')) {
           throw new Error('Only PDF merge inputs may be uploaded here');
         }
 
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(response);
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Unable to prepare the upload' },
+      { error: error instanceof Error ? error.message : 'Unable to prepare the PDF upload' },
       { status: 400 },
     );
   }
