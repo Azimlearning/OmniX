@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { pollJob, readJson, type JobRow } from '@/lib/video/poll-client';
+import { rememberJob } from '@/lib/home/visitor-history';
+import { readJson, settleJob, type JobRow } from '@/lib/video/poll-client';
 import { DownloadLink } from '@/components/video/DownloadLink';
 
 export function GenerateSection() {
@@ -21,7 +22,7 @@ export function GenerateSection() {
       return;
     }
     setIsRunning(true);
-    setStatus('Submitting to fal.ai…');
+    setStatus('Generating. This can take a few minutes, so keep this tab open.');
     setResult(null);
     const controller = new AbortController();
     abortRef.current = controller;
@@ -33,12 +34,12 @@ export function GenerateSection() {
       });
       const data = await readJson(res);
       if (!res.ok) {
-        setStatus(`Failed: ${data.error ?? 'unknown error'}`);
+        setStatus(`Failed: ${data.job?.error ?? data.error ?? 'unknown error'}`);
         return;
       }
-      setStatus('Generating (this can take minutes)…');
-      const job = await pollJob(`/api/video/jobs/${data.jobId}`, { signal: controller.signal, intervalMs: 2000 });
+      const job = await settleJob(data, { signal: controller.signal, intervalMs: 2000 });
       setResult(job);
+      if (job.status === 'done') rememberJob('video', 'generate', job.output_path);
       setStatus(job.status === 'done' ? 'Done.' : `Failed: ${job.error ?? 'unknown error'}`);
     } catch (err) {
       if (!controller.signal.aborted) setStatus(`Failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -51,7 +52,7 @@ export function GenerateSection() {
     <section className="tool-panel space-y-3">
       <h2 className="text-lg font-medium">Generate Video (AI)</h2>
       <p className="text-xs text-gray-500">
-        Text→video via fal.ai. Add a public image URL for image→video. Requires <code>FAL_KEY</code>.
+        Describe a short clip and fal.ai makes it. To bring a picture to life, add its web address.
       </p>
       <label htmlFor="gen-prompt" className="block text-sm font-medium">Prompt</label>
       <textarea
@@ -74,7 +75,7 @@ export function GenerateSection() {
         {isRunning ? 'Generating…' : 'Generate'}
       </button>
       <p className="text-sm">{status}</p>
-      {result?.status === 'done' && <DownloadLink jobId={result.id} />}
+      {result?.status === 'done' && <DownloadLink job={result} />}
       {result?.output_path && (
         <p className="text-xs text-gray-500">
           Saved to: {result.output_path}

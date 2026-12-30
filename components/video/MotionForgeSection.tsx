@@ -1,19 +1,19 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { pollJob, readJson, type JobRow } from '@/lib/video/poll-client';
-import { DownloadLink } from '@/components/video/DownloadLink';
+import { BrowserResult, type MadeFile } from '@/components/video/BrowserResult';
+import { rememberJob } from '@/lib/home/visitor-history';
 
 export function MotionForgeSection() {
   const [text, setText] = useState('Hello OmniX');
   const [durationInFrames, setDurationInFrames] = useState('60');
   const [status, setStatus] = useState('');
   const [progress, setProgress] = useState<number | null>(null);
-  const [result, setResult] = useState<JobRow | null>(null);
+  const [made, setMade] = useState<MadeFile | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  // Stop polling when the page is left.
+  // Stop drawing when the page is left.
   useEffect(() => () => abortRef.current?.abort(), []);
 
   async function handleSubmit() {
@@ -22,25 +22,16 @@ export function MotionForgeSection() {
       return;
     }
     setIsRunning(true);
-    setStatus('Rendering frames (headless browser)…');
+    setStatus('Drawing the frames…');
+    setMade(null);
     setProgress(0);
-    setResult(null);
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const res = await fetch('/api/video/motionforge-render', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, durationInFrames: Number(durationInFrames) }),
-      });
-      const data = await readJson(res);
-      if (!res.ok) {
-        setStatus(`Failed: ${data.error ?? 'unknown error'}`);
-        return;
-      }
-      const job = await pollJob(`/api/video/jobs/${data.jobId}`, { signal: controller.signal, onProgress: setProgress });
-      setResult(job);
-      setStatus(job.status === 'done' ? 'Done.' : `Failed: ${job.error ?? 'unknown error'}`);
+      const { kineticText } = await import('@/lib/video/browser/media');
+      setMade(await kineticText(text, Number(durationInFrames), { signal: controller.signal, onProgress: setProgress }));
+      rememberJob('video', 'motionforge-render');
+      setStatus('Done.');
     } catch (err) {
       if (!controller.signal.aborted) setStatus(`Failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -50,10 +41,9 @@ export function MotionForgeSection() {
 
   return (
     <section className="tool-panel space-y-3">
-      <h2 className="text-lg font-medium">MotionForge Kinetic Typography (server render)</h2>
+      <h2 className="text-lg font-medium">Moving text</h2>
       <p className="text-xs text-gray-500">
-        Renders one MotionForge effect headlessly (Playwright screenshots each frame, FFmpeg
-        assembles the MP4). Kinetic typography only for now. Up to 600 frames (about 20 s at 30 fps).
+        Letters rise and fade in one after another, white on black. Up to 600 frames, which is 20 seconds.
       </p>
       <label htmlFor="mf-text" className="block text-sm font-medium">Text</label>
       <input
@@ -62,7 +52,7 @@ export function MotionForgeSection() {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <label htmlFor="mf-frames" className="block text-sm font-medium">Duration (frames @ 30fps)</label>
+      <label htmlFor="mf-frames" className="block text-sm font-medium">Length in frames (30 make one second)</label>
       <input
         id="mf-frames"
         type="number"
@@ -79,13 +69,7 @@ export function MotionForgeSection() {
         </div>
       )}
       <p className="text-sm">{status}</p>
-      {result?.status === 'done' && <DownloadLink jobId={result.id} />}
-      {result?.output_path && (
-        <p className="text-xs text-gray-500">
-          Saved to: {result.output_path}
-          {result.provider ? ` · ${result.provider}` : ''}
-        </p>
-      )}
+      {made && <BrowserResult file={made} />}
     </section>
   );
 }

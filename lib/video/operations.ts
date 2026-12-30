@@ -19,6 +19,9 @@ export async function produce(output: string, inputs: string[], work: () => Prom
     if (size === 0) throw new Error('FFmpeg produced an empty file');
   } catch (error) {
     await cleanup(output);
+    if (error instanceof Error && /Invalid data found when processing input/.test(error.message)) {
+      throw new Error('This is not a video or sound file that can be read.');
+    }
     throw error;
   } finally {
     await cleanup(...inputs);

@@ -14,6 +14,8 @@ import { RadioGroup, RadioGroupItem } from "@opencut/components/ui/radio-group";
 import { Progress } from "@opencut/components/ui/progress";
 import { Checkbox } from "@opencut/components/ui/checkbox";
 import { DownloadLink } from "@/components/video/DownloadLink";
+import { rememberJob } from "@/lib/home/visitor-history";
+import { VIDEO_IN_BROWSER } from "@/lib/site";
 import {
 	getExportMimeType,
 	getExportFileExtension,
@@ -91,11 +93,11 @@ function ExportPopover({
 	const [shouldIncludeAudio, setShouldIncludeAudio] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.includeAudio ?? true,
 	);
-	const [savedJobId, setSavedJobId] = useState<string | null>(null);
+	const [savedJob, setSavedJob] = useState<{ id: string; output_path: string | null } | null>(null);
 
 	const handleExport = async () => {
 		if (!activeProject) return;
-		setSavedJobId(null);
+		setSavedJob(null);
 
 		const result = await editor.project.export({
 			options: {
@@ -114,25 +116,31 @@ function ExportPopover({
 		if (result.success && result.buffer) {
 			const filename = `${activeProject.metadata.name}${getExportFileExtension({ format })}`;
 
-			try {
-				const body = new FormData();
-				body.append("file", new Blob([result.buffer], { type: getExportMimeType({ format }) }), filename);
-				body.append("format", format);
-				body.append("projectName", activeProject.metadata.name);
+			const mimeType = getExportMimeType({ format });
+			const { buffer } = result;
+			const download = () => downloadBuffer({ buffer, filename, mimeType });
 
-				const res = await fetch("/api/video/opencut-export", { method: "POST", body });
-				const data = await res.json();
-				if (!res.ok || data.job?.status !== "done") {
-					throw new Error(data.job?.error ?? data.error ?? "Save to workspace failed");
+			if (VIDEO_IN_BROWSER) {
+				// A hosted site keeps no copy: the video is already here, so it goes straight to downloads.
+				download();
+				rememberJob("video", "opencut-export");
+			} else {
+				try {
+					const body = new FormData();
+					body.append("file", new Blob([buffer], { type: mimeType }), filename);
+					body.append("format", format);
+					body.append("projectName", activeProject.metadata.name);
+
+					const res = await fetch("/api/video/opencut-export", { method: "POST", body });
+					const data = await res.json();
+					if (!res.ok || data.job?.status !== "done") {
+						throw new Error(data.job?.error ?? data.error ?? "Save to workspace failed");
+					}
+					setSavedJob(data.job);
+				} catch {
+					// Bridge unreachable or failed: don't strand a render the WASM exporter already finished.
+					download();
 				}
-				setSavedJobId(data.job.id as string);
-			} catch {
-				// Bridge unreachable/failed — don't strand a render the WASM exporter already finished.
-				downloadBuffer({
-					buffer: result.buffer,
-					filename,
-					mimeType: getExportMimeType({ format }),
-				});
 			}
 
 			editor.project.clearExportState();
@@ -252,9 +260,9 @@ function ExportPopover({
 								</div>
 
 								<div className="p-3 pt-0 space-y-2">
-									{savedJobId && (
+									{savedJob && (
 										<p className="text-sm" role="status">
-											Saved to your workspace. <DownloadLink jobId={savedJobId} />
+											Saved to your workspace. <DownloadLink job={savedJob} />
 										</p>
 									)}
 									<Button onClick={handleExport} className="w-full gap-2">

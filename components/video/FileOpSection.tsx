@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dropzone } from '@/components/tools/Dropzone';
 import { ReorderableFileList } from '@/components/tools/ReorderableFileList';
-import { pollJob, readJson, type JobRow } from '@/lib/video/poll-client';
+import { rememberJob } from '@/lib/home/visitor-history';
+import { VIDEO_IN_BROWSER } from '@/lib/site';
+import { readJson, settleJob, type JobRow } from '@/lib/video/poll-client';
+import { BrowserResult, type MadeFile } from '@/components/video/BrowserResult';
 import { DownloadLink } from '@/components/video/DownloadLink';
 
 interface FieldConfig {
@@ -25,18 +28,33 @@ interface FileFieldConfig {
   reorderable?: boolean;
 }
 
+type BrowserTool = 'trim' | 'transcode' | 'extract-audio' | 'concat' | 'burn-subtitles';
+
+async function runHere(tool: BrowserTool, files: Record<string, File[]>, values: Record<string, string>, run: { signal: AbortSignal; onProgress: (percent: number) => void }): Promise<MadeFile> {
+  const media = await import('@/lib/video/browser/media');
+  const file = files.file?.[0];
+  if (tool === 'trim') return media.trim(file, Number(values.start), Number(values.duration), run);
+  if (tool === 'transcode') return media.toMp4(file, values.crf, run);
+  if (tool === 'extract-audio') return media.extractAudio(file, run);
+  if (tool === 'concat') return media.joinClips(files.files, run);
+  return media.addSubtitles(file, files.subtitles[0], run);
+}
+
 export function FileOpSection({
   title,
   endpoint,
   fileFields,
   fields = [],
   outputHint,
+  jobType,
 }: {
   title: string;
   endpoint: string;
   fileFields: FileFieldConfig[];
   fields?: FieldConfig[];
   outputHint?: string;
+  /** What the job is called in the ledger. On a hosted site it also picks the in-browser version. */
+  jobType: BrowserTool | 'transcribe';
 }) {
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const [filesByField, setFilesByField] = useState<Record<string, File[]>>({});
@@ -46,6 +64,7 @@ export function FileOpSection({
   const [status, setStatus] = useState('');
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<JobRow | null>(null);
+  const [made, setMade] = useState<MadeFile | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -55,6 +74,7 @@ export function FileOpSection({
   // A result belongs to the files and settings that made it, so any change takes the old one away.
   function clearResult() {
     setResult(null);
+    setMade(null);
     setStatus('');
   }
 
@@ -84,19 +104,36 @@ export function FileOpSection({
       }
     }
     setIsRunning(true);
-    setStatus('Uploading…');
     setProgress(null);
     setResult(null);
+    setMade(null);
     const controller = new AbortController();
     abortRef.current = controller;
+    const run = { signal: controller.signal, onProgress: setProgress };
     try {
+      if (VIDEO_IN_BROWSER && jobType !== 'transcribe') {
+        setStatus('Working in your browser. Keep this tab open.');
+        setMade(await runHere(jobType, filesByField, fieldValues, run));
+        rememberJob('video', jobType);
+        setStatus('Done.');
+        return;
+      }
       const formData = new FormData();
       for (const ff of fileFields) {
-        (filesByField[ff.name] ?? []).forEach((file) => formData.append(ff.name, file));
+        for (const file of filesByField[ff.name] ?? []) {
+          if (!VIDEO_IN_BROWSER) {
+            formData.append(ff.name, file);
+            continue;
+          }
+          setStatus('Getting the speech out of your clip…');
+          formData.append(ff.name, await (await import('@/lib/video/browser/media')).speechAudio(file, run));
+          setProgress(null);
+        }
       }
       for (const f of fields) {
         if (fieldValues[f.name]?.trim()) formData.append(f.name, fieldValues[f.name]);
       }
+      setStatus('Uploading…');
       const res = await fetch(endpoint, { method: 'POST', body: formData });
       const data = await readJson(res);
       if (!res.ok) {
@@ -104,8 +141,9 @@ export function FileOpSection({
         return;
       }
       setStatus('Processing…');
-      const job = await pollJob(`/api/video/jobs/${data.jobId}`, { signal: controller.signal, onProgress: setProgress });
+      const job = await settleJob(data, run);
       setResult(job);
+      if (job.status === 'done') rememberJob('video', jobType, job.output_path);
       setStatus(job.status === 'done' ? 'Done.' : `Failed: ${job.error ?? 'unknown error'}`);
     } catch (err) {
       if (!controller.signal.aborted) setStatus(`Failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -177,7 +215,8 @@ export function FileOpSection({
         </div>
       )}
       <p className="tool-status" role="status">{status}</p>
-      {result?.status === 'done' && <DownloadLink jobId={result.id} />}
+      {made && <BrowserResult file={made} />}
+      {result?.status === 'done' && <DownloadLink job={result} />}
       {result?.output_path && (
         <p className="text-xs text-gray-500">
           Saved to: {result.output_path}

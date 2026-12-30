@@ -17,6 +17,11 @@ export async function readJson(res: Response): Promise<any> {
   }
 }
 
+/** A hosted server answers with the finished job. A local one answers with a job number to wait for. */
+export function settleJob(data: { job?: JobRow; jobId?: string }, options: Parameters<typeof pollJob>[1]): Promise<JobRow> {
+  return data.job ? Promise.resolve(data.job) : pollJob(`/api/jobs/${data.jobId}`, options);
+}
+
 const MAX_CONSECUTIVE_ERRORS = 30;
 
 // Resolves with the finished job (done or failed). Rejects when the job does not exist, contact is
