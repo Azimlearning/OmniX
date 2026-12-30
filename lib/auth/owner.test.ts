@@ -27,7 +27,7 @@ test('signing in never sends you to another site', () => {
 
 test('guessing stops after a few wrong passwords, for that caller only', () => {
   let now = 0;
-  const throttle = createThrottle(() => now);
+  const throttle = createThrottle({ max: 8, now: () => now });
   for (let tries = 0; tries < 8; tries++) {
     expect(throttle.wait('a')).toBe(0);
     throttle.fail('a');

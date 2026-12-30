@@ -46,13 +46,13 @@ export function createNeonJobRepository(connectionString: string): JobRepository
     },
     async summary() {
       const [totals, modules, providers] = await Promise.all([
-        sql.query('SELECT COUNT(*)::int AS "totalJobs", COALESCE(SUM(cost_estimate), 0) AS "totalCost" FROM jobs'),
+        sql.query('SELECT COUNT(*)::int AS "totalJobs", COALESCE(SUM(cost_estimate), 0) AS "totalCost", COUNT(output_path)::int AS "savedOutputs" FROM jobs'),
         sql.query('SELECT module, COUNT(*)::int AS jobs, COALESCE(SUM(cost_estimate), 0) AS cost FROM jobs GROUP BY module ORDER BY module'),
         sql.query(`SELECT COALESCE(provider, 'local / not recorded') AS provider, COUNT(*)::int AS jobs, COALESCE(SUM(cost_estimate), 0) AS cost FROM jobs GROUP BY provider ORDER BY cost DESC, provider ASC`),
       ]);
       const total = totals[0] as Row;
       return {
-        totalJobs: Number(total.totalJobs), totalCost: Number(total.totalCost),
+        totalJobs: Number(total.totalJobs), totalCost: Number(total.totalCost), savedOutputs: Number(total.savedOutputs),
         byModule: modules.map((row) => ({ module: (row as Row).module as Job['module'], jobs: Number((row as Row).jobs), cost: Number((row as Row).cost) })),
         byProvider: providers.map((row) => ({ provider: String((row as Row).provider), jobs: Number((row as Row).jobs), cost: Number((row as Row).cost) })),
       } satisfies JobSummary;
