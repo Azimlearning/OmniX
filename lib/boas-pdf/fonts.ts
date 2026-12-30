@@ -2,7 +2,7 @@ import { StandardFonts, type PDFDocument, type PDFFont } from '@cantoo/pdf-lib';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { BoasInputError } from './core';
-import { pdfjsRoot } from './render';
+import { packageDir } from './packages';
 
 // Characters the built-in Helvetica can write (Windows-1252).
 const WIN_ANSI = /^[\n\r\t\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/;
@@ -13,7 +13,7 @@ function liberation(bold: boolean): Promise<Buffer> {
   const file = bold ? 'LiberationSans-Bold.ttf' : 'LiberationSans-Regular.ttf';
   let loading = fontFiles.get(file);
   if (!loading) {
-    loading = readFile(join(pdfjsRoot(), 'standard_fonts', file));
+    loading = readFile(join(packageDir('pdfjs-dist'), 'standard_fonts', file));
     fontFiles.set(file, loading);
   }
   return loading;

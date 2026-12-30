@@ -3,7 +3,7 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import type { TextItem, TextStyle } from 'pdfjs-dist/types/src/display/api';
 import { BoasInputError, dropUnreachable, load, name, type BoasPdfFile } from './core';
 import { OCR_DPI, withReader, type OcrWord } from './ocr';
-import { renderPage, withDocument } from './render';
+import { encode, renderPage, withDocument } from './render';
 
 type PageViewport = Awaited<ReturnType<typeof renderPage>>['viewport'];
 type Quad = Array<[number, number]>;
@@ -15,7 +15,9 @@ function toPattern(term: string): string {
     .join('\\s*');
 }
 
-function textBoxes(items: TextItem[], styles: Record<string, TextStyle>, pattern: RegExp, viewport: PageViewport, canvas: Canvas): Quad[] {
+type Hit = Array<{ item: TextItem; from: number; to: number }>;
+
+function findText(items: TextItem[], pattern: RegExp): Hit[] {
   let text = '';
   const owner: Array<{ item: TextItem; at: number }> = [];
   for (const item of items) {
@@ -27,10 +29,7 @@ function textBoxes(items: TextItem[], styles: Record<string, TextStyle>, pattern
       text += '\n';
     }
   }
-
-  const context = canvas.getContext('2d');
-  const boxes: Quad[] = [];
-  for (const match of text.matchAll(pattern)) {
+  return [...text.matchAll(pattern)].map((match) => {
     const spans = new Map<TextItem, { from: number; to: number }>();
     for (let index = match.index; index < match.index + match[0].length; index++) {
       const { item, at } = owner[index];
@@ -38,7 +37,15 @@ function textBoxes(items: TextItem[], styles: Record<string, TextStyle>, pattern
       if (span) span.to = at + 1;
       else spans.set(item, { from: at, to: at + 1 });
     }
-    for (const [item, { from, to }] of spans) {
+    return [...spans].map(([item, span]) => ({ item, ...span }));
+  });
+}
+
+function textBoxes(hits: Hit[], styles: Record<string, TextStyle>, viewport: PageViewport, canvas: Canvas): Quad[] {
+  const context = canvas.getContext('2d');
+  const boxes: Quad[] = [];
+  for (const hit of hits) {
+    for (const { item, from, to } of hit) {
       const [a, b, c, d, e, f] = item.transform as number[];
       const size = Math.hypot(c, d) || item.height || 10;
       const run = Math.hypot(a, b) || size;
@@ -89,10 +96,16 @@ export async function redactText(file: BoasPdfFile, terms: string[]): Promise<Bu
       const content = await page.getTextContent();
       const items = content.items as TextItem[];
       const hasText = items.some((item) => item.str?.trim());
+      const hits = hasText ? findText(items, pattern) : [];
+      // Drawing is the slow part, and a page of text without the words needs none.
+      if (hasText && !hits.length) {
+        page.cleanup();
+        continue;
+      }
       const { canvas, viewport } = await renderPage(page, OCR_DPI);
       const boxes = hasText
-        ? textBoxes(items, content.styles, pattern, viewport, canvas)
-        : wordBoxes(await read(await canvas.encode('png')), pattern);
+        ? textBoxes(hits, content.styles, viewport, canvas)
+        : wordBoxes(await read(await encode(canvas, 'png')), pattern);
       if (boxes.length) {
         const context = canvas.getContext('2d');
         context.setTransform(1, 0, 0, 1, 0, 0);

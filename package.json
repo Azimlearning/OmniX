@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "bun test ./config ./lib",
+    "smoke": "bun scripts/smoke-pdf.ts",
     "clone-sources": "bash scripts/clone-sources.sh"
   },
   "dependencies": {

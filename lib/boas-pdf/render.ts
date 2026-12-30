@@ -1,22 +1,12 @@
 import type { Canvas } from '@napi-rs/canvas';
-import { createRequire } from 'module';
-import { dirname } from 'path';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/types/src/display/api';
 import { BoasInputError, LOCKED_MESSAGE, baseName, type BoasPdfFile } from './core';
+import { packageDir } from './packages';
 
-const requireForBoas = createRequire(import.meta.url);
-
-let root: string | undefined;
-export function pdfjsRoot(): string {
-  // Resolved at run time so the bundler leaves pdfjs-dist, and the fonts beside it, alone.
-  root ??= dirname(requireForBoas.resolve('pdfjs-dist/package.json')).replaceAll('\\', '/');
-  return root;
-}
-
-/** Opens a document for reading or drawing and always frees it, even when `use` throws. */
-export async function withDocument<T>(file: BoasPdfFile, use: (document: PDFDocumentProxy) => Promise<T>): Promise<T> {
+/** Opens a document for reading or drawing and always frees it, even when `read` throws. */
+export async function withDocument<T>(file: BoasPdfFile, read: (document: PDFDocumentProxy) => Promise<T>): Promise<T> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const dir = pdfjsRoot();
+  const dir = packageDir('pdfjs-dist');
   const task = pdfjs.getDocument({
     data: new Uint8Array(file.buffer),
     // Character maps, fonts and image decoders are read from disk: no network, no browser worker.
@@ -36,7 +26,7 @@ export async function withDocument<T>(file: BoasPdfFile, use: (document: PDFDocu
     throw new BoasInputError(`${file.name} could not be read as a PDF. It may be damaged: try Repair PDF.`);
   }
   try {
-    return await use(document);
+    return await read(document);
   } finally {
     await task.destroy();
   }
@@ -99,9 +89,17 @@ export async function findBlankPages(file: BoasPdfFile): Promise<boolean[]> {
 export type ImageFormat = 'png' | 'jpeg' | 'webp';
 
 export async function encode(canvas: Canvas, format: ImageFormat, quality = 88): Promise<Buffer> {
-  if (format === 'png') return canvas.encode('png');
+  if (format === 'png') {
+    // The canvas's own PNG writer gives the same pixels but takes about five times as long.
+    const { default: sharp } = await import('sharp');
+    // Copied, because data() is the canvas's own memory and may be freed while sharp is still reading.
+    const pixels = Buffer.from(canvas.data());
+    return sharp(pixels, { raw: { width: canvas.width, height: canvas.height, channels: 4 } }).removeAlpha().png().toBuffer();
+  }
   return canvas.encode(format, quality);
 }
+
+const PAGES_AT_ONCE = 4;
 
 export async function pdfToImages(
   file: BoasPdfFile,
@@ -111,17 +109,17 @@ export async function pdfToImages(
   const dpi = options.dpi ?? 150;
   if (!Number.isFinite(dpi) || dpi < 36 || dpi > 600) throw new BoasInputError('Resolution must be between 36 and 600 DPI');
   return withDocument(file, async (document) => {
-    const images: Array<{ name: string; data: Buffer }> = [];
+    const images: Array<Promise<{ name: string; data: Buffer }>> = [];
     const digits = String(document.numPages).length;
     for (let number = 1; number <= document.numPages; number++) {
+      // Saving happens beside the drawing, a few pages at a time so memory stays level.
+      await images.at(-PAGES_AT_ONCE);
       const page = await document.getPage(number);
       const { canvas } = await renderPage(page, dpi);
-      images.push({
-        name: `${baseName(file.name)}-page-${String(number).padStart(digits, '0')}.${format === 'jpeg' ? 'jpg' : format}`,
-        data: await encode(canvas, format),
-      });
+      const name = `${baseName(file.name)}-page-${String(number).padStart(digits, '0')}.${format === 'jpeg' ? 'jpg' : format}`;
+      images.push(encode(canvas, format).then((data) => ({ name, data })));
       page.cleanup();
     }
-    return images;
+    return Promise.all(images);
   });
 }

@@ -1,12 +1,9 @@
 import { TextRenderingMode, degrees } from '@cantoo/pdf-lib';
-import { createRequire } from 'module';
-import { dirname } from 'path';
 import type { Worker } from 'tesseract.js';
 import { load, pageFrame, save, type BoasPdfFile } from './core';
 import { drawable, fontFor } from './fonts';
-import { renderPage, withDocument } from './render';
-
-const requireForBoas = createRequire(import.meta.url);
+import { packageDir } from './packages';
+import { encode, renderPage, withDocument } from './render';
 
 export interface OcrWord {
   text: string;
@@ -16,20 +13,20 @@ export interface OcrWord {
 
 export const OCR_DPI = 200;
 
-/** Runs `use` with an English reader loaded from disk. Nothing is downloaded or cached. */
-export async function withReader<T>(use: (read: (image: Buffer) => Promise<OcrWord[]>) => Promise<T>): Promise<T> {
+/** Runs `task` with an English reader loaded from disk. Nothing is downloaded or cached. */
+export async function withReader<T>(task: (read: (image: Buffer) => Promise<OcrWord[]>) => Promise<T>): Promise<T> {
   const { createWorker } = await import('tesseract.js');
   let worker: Worker | undefined;
   const start = async () => {
     worker ??= await createWorker('eng', 1, {
-      langPath: `${dirname(requireForBoas.resolve('@tesseract.js-data/eng/package.json')).replaceAll('\\', '/')}/4.0.0_best_int`,
+      langPath: `${packageDir('@tesseract.js-data/eng')}/4.0.0_best_int`,
       cacheMethod: 'none',
       gzip: true,
     });
     return worker;
   };
   try {
-    return await use(async (image) => {
+    return await task(async (image) => {
       const { data } = await (await start()).recognize(image, {}, { blocks: true });
       return (data.blocks ?? []).flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines.flatMap((line) =>
         line.words.filter((word) => word.text.trim() && word.confidence > 30).map((word) => ({ text: word.text, box: word.bbox })),
@@ -55,7 +52,7 @@ export async function ocrPdf(file: BoasPdfFile): Promise<Buffer> {
         found.push(null);
       } else {
         const { canvas } = await renderPage(page, OCR_DPI);
-        found.push({ words: await read(await canvas.encode('png')), width: canvas.width });
+        found.push({ words: await read(await encode(canvas, 'png')), width: canvas.width });
       }
       page.cleanup();
     }
