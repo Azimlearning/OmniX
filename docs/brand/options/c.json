@@ -1,0 +1,25 @@
+{
+  "label": "Order ticket",
+  "idea": "A torn order ticket stamped with an X. Every tool in the app is already drawn as a ticket, so the logo and the screens match.",
+  "name": "OmniX",
+  "tagline": "PDF, video, image and face tools in one place",
+  "ink": "#0c0f0a",
+  "paper": "#f3f4ec",
+  "on_ink": "#f3f4ec",
+  "accent": "#c3e62e",
+  "font": {
+    "family": "Archivo Black",
+    "weight": 400,
+    "tracking": "-0.03em",
+    "google": "Archivo+Black"
+  },
+  "wordmark": {
+    "accent_char": "",
+    "case": "upper"
+  },
+  "mark": {
+    "type": "symbol",
+    "svg": "order-ticket.svg",
+    "tile": "none"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "label": "Cup from above",
+  "idea": "A cup seen from the counter: the ring is the O that starts OmniX, and the X that ends it is poured into the matcha. It says cafe and spells the name with one simple shape.",
+  "name": "OmniX",
+  "tagline": "PDF, video, image and face tools in one place",
+  "ink": "#0c0f0a",
+  "paper": "#f3f4ec",
+  "on_ink": "#f3f4ec",
+  "accent": "#c3e62e",
+  "font": {
+    "family": "Archivo Black",
+    "weight": 400,
+    "tracking": "-0.03em",
+    "google": "Archivo+Black"
+  },
+  "wordmark": {
+    "accent_char": "",
+    "case": "upper"
+  },
+  "mark": {
+    "type": "symbol",
+    "svg": "cup-from-above.svg",
+    "tile": "none"
+  }
+}

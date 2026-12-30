@@ -1,0 +1,25 @@
+{
+  "label": "Four counters, one X",
+  "idea": "Four blocks in the four counter colours meet to make an X: PDF, video, image and face in one tool. The most direct picture of what the app does.",
+  "name": "OmniX",
+  "tagline": "PDF, video, image and face tools in one place",
+  "ink": "#0c0f0a",
+  "paper": "#f3f4ec",
+  "on_ink": "#f3f4ec",
+  "accent": "#c3e62e",
+  "font": {
+    "family": "Archivo Black",
+    "weight": 400,
+    "tracking": "-0.03em",
+    "google": "Archivo+Black"
+  },
+  "wordmark": {
+    "accent_char": "",
+    "case": "upper"
+  },
+  "mark": {
+    "type": "symbol",
+    "svg": "four-counters.svg",
+    "tile": "none"
+  }
+}
