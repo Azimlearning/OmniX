@@ -5,6 +5,6 @@ import type { GalleryTool } from './types';
 // through components/icons/CafeIcons.tsx.
 export const FACE_TOOLS: GalleryTool[] = [
   { id: 'ar', icon: 'mask', title: 'AR Filter', productName: 'Mirror Filter', description: 'Real-time face landmarks and filters in your browser.' },
-  { id: 'swap-photo', icon: 'portrait-swap', title: 'Face Swap Photo', productName: 'Sealed Portrait', description: 'Create a consent-gated, watermarked face-swap image.', leaves: true, cost: '~11¢' },
-  { id: 'swap-video', icon: 'film-swap', title: 'Face Swap Video', productName: 'Sealed Reel', description: 'Queue a consent-gated video face-swap job.', leaves: true, cost: '~11¢' },
+  { id: 'swap-photo', icon: 'portrait-swap', title: 'Face Swap Photo', productName: 'Sealed Portrait', description: 'Create a consent-gated, watermarked face-swap image.', leaves: true, cost: '~2¢' },
+  { id: 'swap-video', icon: 'film-swap', title: 'Face Swap Video', productName: 'Sealed Reel', description: 'Queue a consent-gated video face-swap job.', leaves: true, cost: '~20¢' },
 ];

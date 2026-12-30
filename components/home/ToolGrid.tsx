@@ -22,8 +22,8 @@ export function ToolGrid({ tools = ALL_TOOLS }: { tools?: ModuleTool[] }) {
             <span className="tool-title">{tool.title}</span>
             <span className="tool-description">{tool.description}</span>
             <span className="tool-footer">
-              <span className="locality-badge" data-leaves={tool.leaves ?? false}>{tool.leaves ? 'Sent out' : 'House pour'}</span>
-              <span className="cost-tag">{tool.cost ?? 'House'}</span>
+              <span className="locality-badge" data-leaves={tool.leaves ?? false}>{tool.leaves ? 'Sent to AI' : 'House pour'}</span>
+              <span className="cost-tag">{tool.cost ?? 'Free'}</span>
             </span>
             <span className="tool-barcode" aria-hidden="true" />
             <span className="tool-stamp" aria-hidden="true">Open ticket →</span>

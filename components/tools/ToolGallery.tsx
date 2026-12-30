@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { GalleryTool, ModuleId } from '@/lib/tools/types';
 import { MODULE_ACCENT, MODULE_COUNTER } from '@/lib/tools/types';
+import { searchTools } from '@/lib/tools/search';
 import { CafeIcon } from '@/components/icons/CafeIcons';
 
 export type { GalleryTool };
@@ -28,14 +29,23 @@ export function ToolGallery({
     [tools]
   );
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const visibleTools = activeCategory ? tools.filter((t) => t.category === activeCategory) : tools;
+  const [query, setQuery] = useState('');
+  const searchId = useId();
+  // Searching looks through every tool, whichever category is picked.
+  const visibleTools = query.trim() ? searchTools(tools, query) : activeCategory ? tools.filter((t) => t.category === activeCategory) : tools;
 
   return (
     <main className={`module-page module-${module} tool-gallery-page`}>
       <p className="module-kicker">Counter {counter.number} · {counter.name}</p>
       <h1>{title}</h1>
       <p className="gallery-intro">{description}</p>
-      {categories.length > 1 && (
+      {tools.length > 12 && (
+        <div className="tool-search">
+          <label htmlFor={searchId}>Find a tool</label>
+          <input id={searchId} type="search" autoComplete="off" placeholder="Try shrink, combine or password" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </div>
+      )}
+      {categories.length > 1 && !query.trim() && (
         <div className="tool-filters" role="group" aria-label={`Filter ${title} by category`}>
           <button type="button" className="filter-chip" data-active={activeCategory === null} onClick={() => setActiveCategory(null)}>
             All
@@ -68,14 +78,15 @@ export function ToolGallery({
             <span className="tool-title">{tool.title}</span>
             <span className="tool-description">{tool.description}</span>
             <span className="tool-footer">
-              <span className="locality-badge" data-leaves={tool.leaves ?? false}>{tool.leaves ? 'Sent out' : 'House pour'}</span>
-              <span className="cost-tag">{tool.cost ?? 'House'}</span>
+              <span className="locality-badge" data-leaves={tool.leaves ?? false}>{tool.leaves ? 'Sent to AI' : 'House pour'}</span>
+              <span className="cost-tag">{tool.cost ?? 'Free'}</span>
             </span>
             <span className="tool-barcode" aria-hidden="true" />
             <span className="tool-stamp" aria-hidden="true">Open ticket →</span>
           </Link>
         ))}
       </section>
+      {visibleTools.length === 0 && <p className="tool-status" role="status">No tool matches &ldquo;{query.trim()}&rdquo;. Try a simpler word, such as split or sign.</p>}
     </main>
   );
 }
