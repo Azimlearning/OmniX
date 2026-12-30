@@ -5,6 +5,7 @@ import { getJob } from '@/lib/db/jobs';
 import { jobRepository } from '@/lib/repository';
 import { assetStore, assertAssetKey } from '@/lib/storage';
 import { downloadResponse } from '@/lib/storage/files';
+import { largeDownloadUrl } from '@/lib/storage/private-download';
 import { workspaceDir } from '@/lib/video/workspace';
 
 // Prevent the production tracer from treating a user-created workspace file as a build dependency.
@@ -19,6 +20,8 @@ async function sendAsset(key: string) {
   } catch {
     return NextResponse.json({ error: 'Invalid file reference' }, { status: 400 });
   }
+  const direct = await largeDownloadUrl(key);
+  if (direct) return NextResponse.redirect(direct);
   const asset = await assetStore().get(key);
   return asset ? downloadResponse(asset.data, basename(key), asset.contentType) : gone();
 }
