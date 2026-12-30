@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/brand/kit/favicon.svg" width="88" alt="OmniX order ticket logo">
+
 # OmniX
 
 **PDF, video, image and face tools in one app you run yourself.**<br>
@@ -7,7 +9,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Tools-75-c1e82e?style=for-the-badge" alt="75 tools">
-  <img src="https://img.shields.io/badge/Tests-143_passing-2ea44f?style=for-the-badge" alt="Tests: 143 passing">
+  <img src="https://img.shields.io/badge/Tests-147_passing-2ea44f?style=for-the-badge" alt="Tests: 147 passing">
   <img src="https://img.shields.io/badge/Subscription-none-111111?style=for-the-badge" alt="No subscription">
 </p>
 
@@ -33,7 +35,7 @@ Shrinking a PDF, cutting a clip and removing a background usually means three we
 subscription. OmniX puts those jobs in one place. File work happens on your own machine. When a tool does send
 something to an AI service, its card says so and shows the estimated price before you press the button.
 
-The hosted copy at [omnix-phi.vercel.app](https://omnix-phi.vercel.app) belongs to its owner and asks for a password. To use OmniX, run your own.
+**Use it now at [omnix-phi.vercel.app](https://omnix-phi.vercel.app).** No account is needed. The video tools, canvas and camera filters work inside your browser. PDF tools send your file to the server, and it is deleted within two days.
 
 ## Run it locally
 
@@ -55,7 +57,7 @@ Open <http://localhost:3000>. A short tour shows you around on the first visit. 
 | **PDF**, 59 tools | Merge, split, reorder, compress, convert to and from Office, read scans (OCR), sign with a certificate, protect, unlock, redact, compare, fill in forms. Redacted words are removed from the file, not just covered. Only "Ask Claude" is paid. |
 | **Video**, 10 tools | Trim, join, convert, extract audio and add subtitles with FFmpeg, or open the full timeline editor. AI captions and AI video are paid. |
 | **Image**, 3 tools | A layer canvas with crop, eraser, filters and text, free. AI generate and edit are paid. |
-| **Face**, 3 tools | Live filters that stay in your browser, free. AI face swaps are paid, always ask you to confirm permission, and label the result as AI unless you turn that off. |
+| **Face**, 3 tools | Live filters that stay in your browser, free. AI face swaps are paid, always ask you to confirm permission, and label the result as AI. Only the owner can turn the label off. |
 | **The Ledger** | Every job with its file, and an estimate of everything the paid services have charged. |
 
 ## Screens
@@ -84,7 +86,7 @@ Open <http://localhost:3000>. A short tour shows you around on the first visit. 
 flowchart TB
     subgraph web["Browser · Next.js pages"]
         pages["Tool pages<br/>upload, settings, download"]
-        inside["Runs here only<br/>canvas, live filters, timeline editor"]
+        inside["Runs here only<br/>canvas, live filters, timeline editor,<br/>and all video tools on the website"]
     end
     subgraph server["Your server · Next.js routes"]
         pdf["lib/boas-pdf<br/>PDF engine"]
@@ -109,11 +111,11 @@ The full design is in [`refdocs/OmniX-PRD.md`](refdocs/OmniX-PRD.md), the reason
 
 ## Honest limits
 
-- **One owner.** There are no accounts. A hosted copy is protected by one password.
-- **Hosted copies cannot run FFmpeg**, so trim, join, convert, audio and subtitles need a local install.
+- **One owner.** There are no accounts. On the public site everyone gets the free tools, and only the owner can sign in.
+- **The website makes videos in your browser**, so it needs a current version of Chrome, Edge or Safari, and a long clip depends on how fast your computer is. A local install uses FFmpeg. Video face swap needs a local install.
 - **PDF text:** stamped text supports Latin, Greek and Cyrillic letters. OCR reads English. Word and Excel output keeps the text and tables, not the page design.
 - **Redact:** on a page that has real text, words that appear only inside a photo are not found. Check the result before you share it.
-- **AI tools have not all been run with real credit.** Photo face swap currently fails, because the service it used appears to have been retired.
+- **AI tools have not all been run with real credit.** Photo face swap was moved to new services on 2026-12-30 and has not been judged on a real swap yet.
 - **Browsers:** tested in Chrome only.
 - **Costs are estimates.** Your provider's bill is the real figure.
 
@@ -121,15 +123,15 @@ The full design is in [`refdocs/OmniX-PRD.md`](refdocs/OmniX-PRD.md), the reason
 
 | What | Command |
 |---|---|
-| Unit and engine tests (143) | `bun run test` |
+| Unit and engine tests (147) | `bun run test` |
 | 12 PDF tools against the built app | `bun run build && bun run start`, then `bun run smoke http://localhost:3000` |
 | Lint | `bun run lint` |
 
 ## Deployment
 
-On Vercel, set `OMNIX_OWNER_PASSWORD`, `OMNIX_STORAGE_MODE=blob` and `OMNIX_DB_MODE=neon` with their keys. Every
-setting is explained in [`.env.local.example`](.env.local.example). `OMNIX_DEMO=1` turns a separate deployment into a
-public demo that offers only the free PDF tools.
+On Vercel, set `OMNIX_OWNER_PASSWORD`, `OMNIX_STORAGE_MODE=blob` and `OMNIX_DB_MODE=neon` with their keys. A long random `CRON_SECRET`
+lets the daily clean-up of visitors' files run. Every setting is explained in [`.env.local.example`](.env.local.example). `OMNIX_PUBLIC=1` opens a hosted copy
+to everyone: visitors get the free tools, and the owner still signs in for the rest.
 
 ## Repository layout
 

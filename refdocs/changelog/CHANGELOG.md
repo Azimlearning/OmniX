@@ -13,6 +13,22 @@ Entry format:
 
 ---
 
+### 2026-12-30 — Public site, new photo face swap, order ticket logo
+- **Changed:**
+  - **Public site (`OMNIX_PUBLIC=1`, replaces `OMNIX_DEMO`):** anyone can use the free tools. Visitors follow an allowlist, their files live under `visitor/` and a daily task deletes them, and their history stays in their own browser. The owner still signs in.
+  - **Video on the website:** trim, convert, extract audio, join and subtitles run in the browser with Mediabunny. A local install still uses FFmpeg. The editor's export downloads directly.
+  - **MotionForge** draws in the browser everywhere. It took 2 seconds for a 2 second clip and no longer needs Playwright's own browser, which was missing on this computer.
+  - **AI jobs on Vercel** (video, captions) finish inside the request instead of being refused. Large photos are shrunk before upload.
+  - **Visitor AI budget:** `OMNIX_VISITOR_AI_DAILY_USD`, closed by default, counted in the database.
+  - **Photo face swap:** Gemini, then fal Seedream edit, then OpenAI, instead of the retired fal model. Results are stored like other files.
+  - **AI label** is an outline now. It was text, which a server without fonts can leave blank.
+  - **Ledger:** a "Check my AI services" button. **Neon:** tables are created on first use.
+  - **Logo:** order ticket in the header, browser tab, phone icon, link preview and README. Kit in `docs/brand/kit/`.
+- **Decided:** ADR-038 and ADR-039.
+- **Deviations:** none from the plan in `refdocs/plans/2026-12-30-public-site.md`.
+- **Verified:** see the execution doc.
+- **Known issues / next steps:** paid services untested with real credit. No Neon database yet, so hosted history is short-lived. Video face swap stays local only.
+
 ### 2026-12-30 — Completion pass: PDF engine finished, tour, home shelf, demo mode, reliability
 - **Changed:**
   - **PDF:** every planned tool now works: OCR, protect, unlock, certificate signing, PDF to image, split by bookmarks, remove images. Redact, crop, compress, page numbers, remove blank pages and auto split no longer return wrong results that look fine.

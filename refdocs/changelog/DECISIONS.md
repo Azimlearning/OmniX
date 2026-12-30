@@ -52,12 +52,26 @@ other three stay in quieter accents.
 
 ## Product & Scope
 
+### ADR-039 — Photo face swap uses general photo editors (2026-12-30)
+- **Decision:** `swapFaceChain` sends both photos and one fixed instruction (`lib/face/swap-prompt.ts`) to Gemini, then fal Seedream edit, then OpenAI. The consent check and AI label stay in the route.
+- **Why:** fal removed `fal-ai/face-swap` and lists no other photo swap model. The editors take several photos, cost about 3 cents, and two of the three keys were already in use.
+- **Trade-off:** an editor redraws the picture, so small details outside the face can change, and a provider may refuse some photos. `ASSUMED:` likeness is good enough. No live swap has been judged yet.
+- **Also:** the label is now drawn as an outline, because a hosted server has no fonts and could have left it blank.
+
+### ADR-038 — The hosted site is open to everyone, with a separate owner (2026-12-30)
+- **Decision:** `OMNIX_PUBLIC=1` lets anyone use the free tools without an account. The owner still signs in and keeps their own files, Ledger and AI services. The owner asked for this directly.
+- **Replaces:** ADR-001 (single user) for the hosted site only, and ADR-036 (`OMNIX_DEMO`). A local copy is still single-user.
+- **How:** an allowlist in `proxy.ts`, visitor files under `visitor/`, a daily clean-up, video tools in the browser (Mediabunny), AI jobs that finish inside the request, and history kept in the visitor's own browser.
+- **Money:** visitors' AI use is closed unless `OMNIX_VISITOR_AI_DAILY_USD` is set. Each run reserves its highest likely price in the database first, so a day stays within the budget.
+- **Rejected:** FFmpeg on the server (upload limit, running cost), FFmpeg in the browser (30 MB download, slower, GPL), accounts (not needed for this), visitors' own API keys (another secret to protect).
+- **Trade-off:** run limits per visitor are counted in memory, so each server instance counts for itself. Video face swap stays local, because its label needs FFmpeg.
+
 ### ADR-037 — The first visit gets a tour, the next visits get a shelf (2026-12-30)
 **Decision:** A guided tour (`public/onboarding/`, configured in `components/onboarding/tourConfig.ts`) runs once on the home page and can be replayed. Under it, `HomeShelf` shows a four-step "Getting started" list whose last step is "come back tomorrow". Once there is history, the same shelf shows the owner's most used tools and latest files. Everything comes from the existing jobs table through `lib/home/shelf.ts`; there is no new table and no tracking.
 **Why:** With more than 50 tools, a newcomer needs one first thing to do, and a returning owner wants the two or three tools they always use. That second part is the real reason to come back.
 **Rejected:** Streaks, badges and reminder emails. They reward opening the app, not finishing work, and the app has no account to email.
 
-### ADR-036 — Optional public demo mode, off by default (2026-12-30)
+### ADR-036 — Optional public demo mode, off by default (2026-12-30) — replaced by ADR-038
 **Decision:** `OMNIX_DEMO=1` opens the app without a password and allows only the free PDF tools, with 40 runs in 15 minutes per caller. Everything that costs money, needs FFmpeg or reads job history answers 403. The rule sits in one place (`lib/demo.ts`, called from `proxy.ts`) and is an allowlist, so a new route is closed until someone opens it.
 **Why:** A portfolio link that stops at a password screen shows nothing, and the owner's own deployment must never spend money for a stranger.
 **Trade-offs:** The run limit is kept in memory, so on Vercel it is per server instance. Demo storage on Vercel would sit in `/tmp`, where a result can disappear between two instances. It needs its own project and its own empty storage, never the owner's.

@@ -8,14 +8,20 @@
 
 ## Where we are (2026-12-30)
 
-The completion pass is on branch `polish/2026-12-30`, **not pushed and not deployed**. Log:
-`refdocs/execution/2026-12-30-completion-pass.md`. Decisions: ADR-031 to ADR-037.
+Everything is on `master`, and pushing `master` deploys https://omnix-phi.vercel.app. The site is **public** (ADR-038):
+visitors use the free tools without an account, and the owner signs in for the Ledger and the AI tools. Log:
+`refdocs/execution/2026-12-30-public-site.md`. Decisions: ADR-031 to ADR-039.
 
-**Deploy soon:** in the built app, every PDF tool that reads pages failed before this branch (ADR-035). The live site was
-built the same way, so it probably has the same fault. This has not been confirmed on the live site.
+**Not checked yet:** no paid service has been called with real credit. The keys exist only on Vercel, so the owner signs
+in, opens the Ledger and presses "Check my AI services". Photo face swap uses new services and nobody has judged a real
+result.
 
-**Waiting for the owner:** logo choice (`docs/brand/options/`), push and merge, deploy, public demo yes or no, fal
-credit, Gemini billing, RunPod endpoint, photo swap model, new Hugging Face token.
+**Waiting for the owner:**
+
+1. Press "Check my AI services" and add credit where it says so (fal.ai had none left in June).
+2. Connect a Neon database in Vercel, so history lasts and a visitor AI budget can work. The tables are made on first use.
+3. Decide a daily amount for visitors' AI use (`OMNIX_VISITOR_AI_DAILY_USD`). Until then those tools are closed to them.
+4. A RunPod endpoint, only if the Cloud-GPU lane is wanted.
 
 **Dates:** OpenAI retires `whisper-1` on 2027-02-26, which stops captions.
 
@@ -28,10 +34,10 @@ credit, Gemini billing, RunPod endpoint, photo swap model, new Hugging Face toke
 | **P0** | Foundation (Next.js shell, SQLite job model, provider router) | ✅ Done |
 | **P1** | PDF Manager | ✅ **Done.** Every tool works in the built app, checked in a browser on 2026-12-30. |
 | **P2** | Image Editor | ✅ **Done.** Canvas checked in a browser. AI generate and edit moved to new model ids that have not been called live yet. Multi-image blend stays deferred. |
-| **P3** | Video Editor | ✅ **Done.** Trim, join, convert, audio and subtitles checked on real files. OpenCut editor, export and MotionForge render checked in June. AI video needs fal credit. |
+| **P3** | Video Editor | ✅ **Done.** Trim, join, convert, audio and subtitles checked on real files. OpenCut editor, export and MotionForge render checked in June. AI video needs fal credit. On the website these run in the browser. |
 | **P3.5** | Cloud-GPU lane | 🔶 **Built, never run live.** Needs a RunPod account and endpoint. |
-| **P4** | Face / AR | 🔶 Live filters work. Video swap needs fal credit. **Photo swap: the fal model looks retired**; replace it or hide the card. |
-| **P5** | Polish | ✅ **Done on the branch.** Tour, getting started list, tool search, plain words, phone layout, sign-in limits, ledger. Waiting for the owner: logo, push, deploy, public demo. |
+| **P4** | Face / AR | 🔶 Live filters work. Video swap needs fal credit. Photo swap moved to general photo editors (ADR-039), not judged on a real swap yet. |
+| **P5** | Polish | ✅ **Done and live.** Tour, getting started list, tool search, plain words, phone layout, sign-in limits, ledger. Order ticket logo. Public site. |
 
 ---
 

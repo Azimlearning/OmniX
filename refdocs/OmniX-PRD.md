@@ -8,6 +8,8 @@
 - **Source of record:** [omnix-sources.md](omnix-sources.md) (research & raw tool references)
 - **This document supersedes** the "100% local, no cloud" framing in the source doc — see [§2 Revised Product Principles](#2-revised-product-principles) for why.
 
+> **Update 2026-12-30 (ADR-038):** the hosted site is open to the public, with a separate signed-in owner. "Single-user" below describes a copy run on your own computer.
+
 ---
 
 ## 1. Context & Hard Constraints
