@@ -220,6 +220,37 @@ button, input, textarea, select { font: inherit; }
 }
 .result-link:hover { background: var(--background); color: var(--foreground) !important; }
 
+/* Home shelf: getting started, then the tools and files this person keeps coming back to. */
+.home-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; }
+.start-card, .usual-card { border: 1px solid var(--foreground); background: var(--background); padding: 24px; }
+.start-card h2, .usual-card h2 { margin: 0; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: 20px; text-transform: uppercase; }
+.usual-card h3 { margin: 20px 0 4px; font-size: 14px; font-weight: 600; }
+.start-head { display: flex; align-items: center; gap: 12px; }
+.start-head span { margin-left: auto; font-size: 13px; color: var(--ink-muted); }
+.omnix-app .start-head button { min-height: 32px; background: transparent !important; color: var(--foreground) !important; padding: 4px 10px; font-size: 10px; }
+.start-card ol { display: grid; gap: 14px; margin: 20px 0 0; padding: 0; list-style: none; }
+.start-card li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; }
+.start-card li p { margin: 2px 0 0; font-size: 14px; color: var(--ink-muted); }
+.start-card li a, .start-card li strong { font-weight: 600; }
+.start-mark { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid var(--foreground); font-family: var(--font-space-mono), monospace; font-size: 14px; }
+.start-card li[data-done="true"] .start-mark { background: var(--pdf); }
+.start-card li[data-done="true"] p { display: none; }
+.start-card li[data-done="true"] { align-items: center; }
+.usual-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+.omnix-app .usual-tools a { display: flex; align-items: center; gap: 10px; border: 1px solid var(--rule); padding: 8px; font-size: 14px; font-weight: 600; line-height: 1.25; text-decoration: none; }
+.omnix-app .usual-tools a:hover { border-color: var(--foreground); }
+.usual-icon { display: grid; width: 36px; height: 36px; flex: none; place-items: center; border: 1px solid var(--foreground); }
+.usual-icon svg { width: 22px; height: 22px; }
+.usual-files { margin: 0; padding: 0; list-style: none; }
+.usual-files li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; border-top: 1px solid var(--rule); padding: 8px 0; font-size: 14px; }
+.usual-files a { min-width: 0; overflow-wrap: anywhere; }
+.usual-files span { color: var(--ink-muted); font-size: 13px; }
+
+/* Find a tool by name on a counter with a long menu. */
+.tool-search { display: flex; flex-direction: column; gap: 6px; max-width: 520px; margin: 24px 0 0; }
+.tool-search label { font-size: 14px; font-weight: 600; }
+.tool-search input { width: 100%; min-height: 48px; border: 1px solid var(--foreground); background: var(--background); padding: 8px 12px; font-size: 16px; }
+
 /* Text that goes with a tool: what it does, how it is going, and the files it will use. */
 .tool-note { display: block; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); overflow-wrap: anywhere; }
 .tool-status { min-height: 1.6em; margin: 0; font-size: 14px; overflow-wrap: anywhere; }

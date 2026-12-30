@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { HomeShelf } from '@/components/home/HomeShelf';
 import { ToolGrid } from '@/components/home/ToolGrid';
 import { Reveal } from '@/components/shell/Reveal';
 import { TOOLS_BY_MODULE } from '@/lib/tools';
@@ -65,6 +66,8 @@ export default function Home() {
         </div>
       </Reveal>
     </section>
+
+    <HomeShelf />
 
     {MODULE_ORDER.map((module) => {
       const counter = MODULE_COUNTER[module];

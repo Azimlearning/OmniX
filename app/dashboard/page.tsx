@@ -1,6 +1,11 @@
-import Link from 'next/link';
+import { LedgerVisit } from '@/components/home/ledgerVisit';
+import { LocalTime } from '@/components/shell/LocalTime';
+import { isoTime, toolForJob } from '@/lib/home/shelf';
 import { jobRepository } from '@/lib/repository';
 import { providerChainCatalog } from '@/config/providers';
+
+// The ledger changes with every job, so it must be read on each visit and never saved at build time.
+export const dynamic = 'force-dynamic';
 
 function money(value: number) {
   return `$${value.toFixed(4)}`;
@@ -12,10 +17,11 @@ export default async function DashboardPage() {
 
   return (
     <main className="dashboard-page space-y-8">
+      <LedgerVisit />
       <p className="module-kicker">Every batch, logged</p>
       <div>
         <h1 className="text-2xl font-semibold">The Ledger</h1>
-        <p className="mt-1 text-sm text-gray-600">Local pours cost nothing; metered runs show what they cost, the moment they run. Job history, estimated spend, saved outputs, and provider routing, all in one place.</p>
+        <p className="mt-1 text-sm text-gray-600">Every job, its file and what it cost. Tools that run here are free, and AI tools show an estimate.</p>
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -31,7 +37,7 @@ export default async function DashboardPage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-medium">The Route Slip</h2>
-        <p className="text-xs text-gray-500">Order is the live fallback order — House Blend (local), Guest Roaster (managed API), or Private Reserve (rented cloud-GPU). “Configured” only reports whether the server has the required environment variables; it never exposes values.</p>
+        <p className="text-xs text-gray-500">Order is the live fallback order: House Blend is local, Guest Roaster is a paid API, and Private Reserve is a rented cloud GPU. “Configured” only means the server has the key it needs. The key itself is never shown.</p>
         <div className="grid gap-3 md:grid-cols-2">
           {providerChainCatalog.map((chain) => (
             <article key={chain.feature} className="rounded border p-4">
@@ -56,7 +62,7 @@ export default async function DashboardPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-600"><tr><th className="p-3">When</th><th className="p-3">Job</th><th className="p-3">Status</th><th className="p-3">Provider / cost</th><th className="p-3">Output</th></tr></thead>
               <tbody>
-                {jobs.map((job) => <tr key={job.id} className="border-t align-top"><td className="p-3 whitespace-nowrap">{job.created_at}</td><td className="p-3">{job.module} / {job.type}</td><td className="p-3">{job.status}{job.error && <p className="mt-1 max-w-md text-xs text-red-700">{job.error}</p>}</td><td className="p-3">{job.provider ?? '—'}{job.cost_estimate != null && <p className="text-xs text-gray-500">{money(job.cost_estimate)} est.</p>}</td><td className="p-3">{job.output_path ? <Link className="text-blue-700 underline" href={`/api/workspace/download?jobId=${job.id}`}>Download</Link> : '—'}</td></tr>)}
+                {jobs.map((job) => <tr key={job.id} className="border-t align-top"><td className="p-3 whitespace-nowrap"><LocalTime at={isoTime(job.created_at)} /></td><td className="p-3">{toolForJob(job)?.title ?? `${job.module} / ${job.type}`}</td><td className="p-3">{job.status}{job.error && <p className="mt-1 max-w-md text-xs text-red-700">{job.error}</p>}</td><td className="p-3">{job.provider ?? '—'}{job.cost_estimate != null && <p className="text-xs text-gray-500">{money(job.cost_estimate)} est.</p>}</td><td className="p-3">{job.output_path ? <a className="underline" href={`/api/workspace/download?jobId=${job.id}`} download>Download</a> : '—'}</td></tr>)}
               </tbody>
             </table>
           </div>
