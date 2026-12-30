@@ -4,6 +4,10 @@ import { dirname } from "path";
 
 const isPublic = process.env.OMNIX_PUBLIC === '1';
 
+// sharp opens this library by path, and Next.js 16.2 leaves it out of the build (fixed in 16.3, see
+// lovell/sharp#4567). Without it, everything that reads or makes a picture fails on Vercel.
+const pictureLibrary = ['node_modules/@img/sharp-libvips-linux-x64/**', 'node_modules/@img/sharp-linux-x64/**'];
+
 const nextConfig: NextConfig = {
   // What the pages need to know about where they run. Fixed when the app is built (lib/site.ts).
   env: {
@@ -19,7 +23,11 @@ const nextConfig: NextConfig = {
   // Files those packages open by path at run time, which the build cannot see for itself.
   outputFileTracingIncludes: {
     '/**': ['deploy/neon/001_omnix.sql'],
+    '/api/face/**': pictureLibrary,
+    '/api/image/**': pictureLibrary,
+    '/api/services/**': pictureLibrary,
     '/api/pdf/**': [
+      ...pictureLibrary,
       'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
       'node_modules/pdfjs-dist/{cmaps,standard_fonts,wasm,iccs}/**',
       'node_modules/@tesseract.js-data/eng/4.0.0_best_int/**',

@@ -3,7 +3,7 @@ import { BoasInputError, baseName, zipFiles, type BoasPdfFile } from '@/lib/boas
 import { jobRepository } from '@/lib/repository';
 import { assetStore, assertAssetKey } from '@/lib/storage';
 import { contentTypeFor, safeFileName } from '@/lib/storage/files';
-import { ownedKey } from '@/lib/visitor';
+import { isVisitor, ownedKey } from '@/lib/visitor';
 import { STAGED_PREFIX, stagedFileName } from './staged';
 
 const MAX_BATCH_FILES = 20;
@@ -131,8 +131,11 @@ export async function runPdfJob(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const failed = await jobs.updateStatus(job.id, 'failed', { error: message });
-    if (!(error instanceof BoasInputError)) console.error(`PDF ${type} failed`, error);
-    return NextResponse.json({ job: failed, error: message }, { status: error instanceof BoasInputError ? 422 : 500 });
+    if (error instanceof BoasInputError) return NextResponse.json({ job: failed, error: message }, { status: 422 });
+    console.error(`PDF ${type} failed`, error);
+    // The details are for the owner's ledger and the server log. A visitor can do nothing with them.
+    if (await isVisitor()) return NextResponse.json({ error: 'Something went wrong on our side. Try again in a minute, or try another file.' }, { status: 500 });
+    return NextResponse.json({ job: failed, error: message }, { status: 500 });
   }
 }
 
