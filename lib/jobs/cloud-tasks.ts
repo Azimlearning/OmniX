@@ -1,5 +1,5 @@
 import { CloudTasksClient } from '@google-cloud/tasks';
-import type { JobDispatcher, WorkerJobPayload } from './types';
+import type { JobDispatcher } from './types';
 import { signWorkerPayload } from './protocol';
 
 export interface CloudTasksConfig {

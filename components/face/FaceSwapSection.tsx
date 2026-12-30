@@ -56,24 +56,24 @@ export function FaceSwapSection() {
     <section className="tool-panel space-y-3">
       <h2 className="text-lg font-medium">Face Swap (photo)</h2>
       <p className="text-xs text-gray-500">
-        Swaps the face from one photo onto another via fal.ai. Face-swap of real people carries
-        deepfake-misuse risk — read the consent note before continuing.
+        Puts the face from one photo onto another. Both photos are sent to fal.ai. Fake pictures of real
+        people can do real harm, so please read the note below first.
       </p>
 
       <div>
-        <label className="block text-sm font-medium">Source face (the face to use)</label>
-        <Dropzone accept="image/*" disabled={isRunning} onFilesSelected={(files) => setSourceFace(files[0] ?? null)}>
+        <p className="field-label">Source face (the face to use)</p>
+        <Dropzone label="Select photo" hint="or drop it here" accept="image/*" disabled={isRunning} onFilesSelected={(files) => setSourceFace(files[0] ?? null)}>
           {sourceFace && <p className="text-xs text-gray-500">Selected: {sourceFace.name}</p>}
         </Dropzone>
       </div>
       <div>
-        <label className="block text-sm font-medium">Target image (the photo to put it into)</label>
-        <Dropzone accept="image/*" disabled={isRunning} onFilesSelected={(files) => setTargetImage(files[0] ?? null)}>
+        <p className="field-label">Target image (the photo to put it into)</p>
+        <Dropzone label="Select photo" hint="or drop it here" accept="image/*" disabled={isRunning} onFilesSelected={(files) => setTargetImage(files[0] ?? null)}>
           {targetImage && <p className="text-xs text-gray-500">Selected: {targetImage.name}</p>}
         </Dropzone>
       </div>
 
-      <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+      <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-tour="face-consent">
         <label className="flex items-start gap-2">
           <input
             type="checkbox"
@@ -83,7 +83,7 @@ export function FaceSwapSection() {
           />
           <span>
             I confirm I have the right to use these images, and understand this will generate a
-            synthetic (AI-altered) image of a person's face. I will not use this to impersonate,
+            synthetic (AI-altered) image of a person&rsquo;s face. I will not use this to impersonate,
             defraud, or create non-consensual content involving a real, identifiable person.
           </span>
         </label>
@@ -97,8 +97,7 @@ export function FaceSwapSection() {
           onChange={(e) => setWatermark(e.target.checked)}
         />
         <span>
-          Add a visible "AI-GENERATED" watermark + metadata tag to the output (recommended, on by
-          default).
+          Add a visible &ldquo;AI-GENERATED&rdquo; label to the picture and its file details (recommended).
         </span>
       </label>
 

@@ -114,7 +114,7 @@ export function FileOpSection({
           )
         )}
       </Dropzone>
-      {fields.map((field) => {
+      {fields.length > 0 && <div className="space-y-3" data-tour="tool-fields">{fields.map((field) => {
         const fieldId = `${id}-${field.name}`;
         const hint = field.hint && <span id={`${fieldId}-hint`} className="tool-note">{field.hint}</span>;
         if (field.type === 'checkbox') {
@@ -162,8 +162,8 @@ export function FileOpSection({
             {hint}
           </div>
         );
-      })}
-      <button type="submit" disabled={busy}>{busy ? 'Brewing…' : 'Brew'}</button>
+      })}</div>}
+      <button type="submit" data-tour="tool-run" disabled={busy}>{busy ? 'Brewing…' : 'Brew'}</button>
       <ToolResult {...result} />
     </form>
   );

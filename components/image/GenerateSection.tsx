@@ -47,6 +47,7 @@ export function GenerateSection() {
       </label>
       <textarea
         id="generate-prompt"
+        data-tour="generate-prompt"
         className="w-full border p-2"
         rows={3}
         maxLength={4000}
@@ -69,7 +70,7 @@ export function GenerateSection() {
           </span>
         </span>
       </label>
-      <button type="button" onClick={handleSubmit} disabled={isLoading}>
+      <button type="button" data-tour="generate-run" onClick={handleSubmit} disabled={isLoading}>
         {isLoading ? 'Generating…' : 'Generate'}
       </button>
       <p className="text-sm break-words" role="status">{status}</p>

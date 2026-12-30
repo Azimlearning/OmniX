@@ -21,6 +21,7 @@ export interface Job {
 export interface JobSummary {
   totalJobs: number;
   totalCost: number;
+  savedOutputs: number;
   byModule: { module: Module; jobs: number; cost: number }[];
   byProvider: { provider: string; jobs: number; cost: number }[];
 }
@@ -52,8 +53,8 @@ export function listJobs(db: SqliteDatabase, limit = 100): Job[] {
 
 export function getJobSummary(db: SqliteDatabase): JobSummary {
   const totals = db
-    .prepare(`SELECT COUNT(*) AS totalJobs, COALESCE(SUM(cost_estimate), 0) AS totalCost FROM jobs`)
-    .get() as { totalJobs: number; totalCost: number };
+    .prepare(`SELECT COUNT(*) AS totalJobs, COALESCE(SUM(cost_estimate), 0) AS totalCost, COUNT(output_path) AS savedOutputs FROM jobs`)
+    .get() as { totalJobs: number; totalCost: number; savedOutputs: number };
   const byModule = db
     .prepare(
       `SELECT module, COUNT(*) AS jobs, COALESCE(SUM(cost_estimate), 0) AS cost
@@ -68,7 +69,7 @@ export function getJobSummary(db: SqliteDatabase): JobSummary {
     )
     .all() as JobSummary['byProvider'];
 
-  return { totalJobs: Number(totals.totalJobs), totalCost: Number(totals.totalCost), byModule, byProvider };
+  return { totalJobs: Number(totals.totalJobs), totalCost: Number(totals.totalCost), savedOutputs: Number(totals.savedOutputs), byModule, byProvider };
 }
 
 export function updateJobStatus(

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Archivo_Black, Space_Mono, Work_Sans } from "next/font/google";
 import Link from "next/link";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { Onboarding } from "@/components/onboarding/Onboarding";
+import { demoMode } from "@/lib/demo";
 import { ShellNav } from "@/components/shell/ShellNav";
 import { ScrollProgress } from "@/components/shell/ScrollProgress";
 import "./globals.css";
@@ -25,7 +27,7 @@ const spaceMono = Space_Mono({
 
 export const metadata: Metadata = {
   title: "OmniX",
-  description: "OmniX — local-first AI creative super-tool",
+  description: "PDF, video, image and face tools in one private workspace.",
 };
 
 export default function RootLayout({
@@ -51,6 +53,7 @@ export default function RootLayout({
           <LogoutButton />
         </header>
         {children}
+        <Onboarding demo={demoMode()} />
       </body>
     </html>
   );

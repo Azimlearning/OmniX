@@ -7,18 +7,20 @@ import { MODULE_ACCENT, MODULE_COUNTER, type ModuleId } from '@/lib/tools/types'
 
 const MODULE_ORDER: ModuleId[] = ['pdf', 'video', 'image', 'face'];
 
+const COUNTER_LABEL: Record<ModuleId, string> = { pdf: 'PDF', video: 'Video', image: 'Image', face: 'Face' };
+
 const COUNTER_TAGS: Record<ModuleId, string> = {
-  pdf: 'Local · house pour',
-  video: 'Mostly metered',
-  image: 'Mostly metered',
-  face: 'Metered · consent required',
+  pdf: 'Free, except Ask Claude',
+  video: 'Editing is free, AI is paid',
+  image: 'Layers are free, AI is paid',
+  face: 'Filters are free, swaps are paid',
 };
 
 const CHAPTER_INTRO: Record<ModuleId, string> = {
-  pdf: 'Every document operation, graded like a matcha product. Local, no meter.',
-  video: 'Motion, pressed to order — mostly metered cloud runs.',
-  image: 'Prints developed on request — mostly metered cloud runs.',
-  face: 'Identity work, under house rules. Consent-gated, always watermarked.',
+  pdf: 'Merge, split, convert, sign and clean up documents.',
+  video: 'Trim, join and caption clips, or build a longer edit on a timeline.',
+  image: 'Edit in layers, or describe a picture and have it made.',
+  face: 'Live camera filters, and face swaps that always ask for permission.',
 };
 
 // A curated front-counter selection per module, not the full menu — the full menu lives on each
@@ -39,7 +41,7 @@ export default function Home() {
   return <main>
     <section className="home-band bg-tint-acid">
       <Reveal className="home-band-inner">
-        <p className="home-kicker">OmniX — four counters, one house</p>
+        <p className="home-kicker">OmniX: four counters, one house</p>
         <h1 className="home-title">What are we making?</h1>
 
         <div className="home-counters" role="list" aria-label="The four counters">
@@ -54,8 +56,8 @@ export default function Home() {
                 href={`/${module}`}
                 style={{ '--card-accent': accent.fill } as React.CSSProperties}
               >
-                <span className="home-counter-num">{counter.number} / 04</span>
-                <span className="home-counter-name">{counter.name}</span>
+                <span className="home-counter-num">{counter.name}</span>
+                <span className="home-counter-name">{COUNTER_LABEL[module]}</span>
                 <span className="home-counter-tag-stack">
                   <span className="home-counter-tag">{COUNTER_TAGS[module]}</span>
                   <span className="home-counter-cta">Enter the counter →</span>
@@ -81,8 +83,8 @@ export default function Home() {
             <Reveal className="home-chapter">
               <div className="home-chapter-head">
                 <div>
-                  <p className="module-kicker" style={{ marginBottom: 4 }}>Counter {counter.number}</p>
-                  <h2>{counter.name}</h2>
+                  <p className="module-kicker" style={{ marginBottom: 4 }}>Counter {counter.number} · {counter.name}</p>
+                  <h2>{COUNTER_LABEL[module]}</h2>
                 </div>
                 {hasMore && <Link className="home-chapter-link" href={`/${module}`}>View full menu →</Link>}
               </div>

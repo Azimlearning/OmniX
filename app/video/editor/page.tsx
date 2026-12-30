@@ -233,6 +233,7 @@ function ProjectsToolbar({ projectIds }: { projectIds: string[] }) {
 					<Checkbox
 						className="size-5"
 						id="select-all-projects"
+						aria-label="Select all projects"
 						checked={
 							isAllSelected ? true : hasSomeSelected ? "indeterminate" : false
 						}
@@ -329,6 +330,7 @@ function SearchBar({
 						aria-hidden="true"
 					/>
 					<Input
+						aria-label="Search projects"
 						placeholder="Search..."
 						value={searchQuery}
 						onChange={(event) => setSearchQuery({ query: event.target.value })}
@@ -651,6 +653,7 @@ function ProjectItem({
 		>
 			<Checkbox
 				checked={isSelected}
+				aria-label={`Select ${project.name}`}
 				onMouseDown={(event) => event.preventDefault()}
 				onClick={(event) => {
 					handleCheckboxChange({
@@ -693,6 +696,7 @@ function ProjectItem({
 
 								<Checkbox
 									checked={isSelected}
+									aria-label={`Select ${project.name}`}
 									onMouseDown={(event) => event.preventDefault()}
 									onClick={(event) => {
 										handleCheckboxChange({
@@ -976,7 +980,7 @@ function EmptyState() {
 					<div className="flex flex-col items-center gap-3">
 						<h3 className="text-lg font-medium">No results found</h3>
 						<p className="text-muted-foreground max-w-md">
-							Your search for "{searchQuery}" did not return any results.
+							Your search for &ldquo;{searchQuery}&rdquo; did not return any results.
 						</p>
 					</div>
 				</div>

@@ -46,7 +46,7 @@ export function AnalyzeSection() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setStatus(`Failed: ${data.job?.error ?? 'unknown error'}`);
+        setStatus(`Failed: ${data.error ?? data.job?.error ?? 'unknown error'}`);
         return;
       }
       setStatus(`Done (provider: ${data.job.provider}, est. cost: $${data.job.cost_estimate?.toFixed(4)})`);
@@ -60,12 +60,13 @@ export function AnalyzeSection() {
 
   return (
     <section className="tool-panel space-y-3">
-      <h2 className="text-lg font-medium">Ask Claude about a document (paste text)</h2>
-      <div className="flex gap-2">
+      <h2 className="text-lg font-medium">Ask about a document</h2>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of answer">
         {ANALYZE_PRESETS.map((p) => (
           <button
             key={p.label}
             type="button"
+            aria-pressed={preset === p.label}
             onClick={() => handlePresetChange(p.label)}
             className={preset === p.label ? 'bg-blue-600 text-white' : 'bg-white text-gray-700'}
           >
@@ -73,12 +74,14 @@ export function AnalyzeSection() {
           </button>
         ))}
       </div>
+      <label htmlFor="document-text" className="block text-sm font-medium">Document text</label>
       <textarea
+        id="document-text"
         className="w-full border p-2"
         rows={6}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="Paste document text here…"
+        placeholder="Paste the text here"
       />
       <label htmlFor="instruction" className="block text-sm font-medium">
         Instruction
@@ -88,12 +91,12 @@ export function AnalyzeSection() {
         className="w-full border p-2"
         value={instruction}
         onChange={(e) => setInstruction(e.target.value)}
-        placeholder="e.g. What is the total invoice amount?"
+        placeholder="What is the total on this invoice?"
       />
       <button onClick={handleAnalyze} disabled={isLoading}>
         {isLoading ? 'Analyzing…' : 'Analyze'}
       </button>
-      <p>{status}</p>
+      <p className="tool-status" role="status">{status}</p>
       {result && <pre className="whitespace-pre-wrap border p-3 bg-gray-50">{result}</pre>}
     </section>
   );

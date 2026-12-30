@@ -161,15 +161,15 @@ export default function ARStage() {
   return (
     <div className="space-y-3">
       <p className="text-xs text-gray-500">
-        Your camera feed stays on this machine — frames are processed entirely in the browser (WASM)
-        and nothing is uploaded.
+        Your camera stays on this device. Each frame is handled in the browser and nothing is uploaded.
       </p>
-      <div className="relative inline-block bg-black rounded overflow-hidden" style={{ width: 640, height: 480 }}>
+      <div className="relative w-full max-w-[640px] aspect-[4/3] bg-black overflow-hidden">
         <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover" muted playsInline />
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
+          data-tour="ar-start"
           className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50"
           onClick={running ? stop : start}
           disabled={starting}

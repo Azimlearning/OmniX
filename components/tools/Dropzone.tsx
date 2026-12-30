@@ -48,6 +48,7 @@ export function Dropzone({
     <div className="space-y-3">
       <div
         className="dropzone"
+        data-tour="dropzone"
         data-dragging={isDragging}
         data-disabled={disabled}
         onDragOver={(e) => {

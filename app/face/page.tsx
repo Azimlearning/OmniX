@@ -5,8 +5,8 @@ export default function FacePage() {
   return (
     <ToolGallery
       module="face"
-      title="The Mask Counter — Face / AR"
-      description="Identity work, under house rules. AR stays in your browser; every face swap is consent-gated, watermarked, and uses a cloud provider."
+      title="Face tools"
+      description="Try live filters, which stay in your browser. Face swaps are sent to an AI service and always ask for permission first."
       tools={FACE_TOOLS}
     />
   );

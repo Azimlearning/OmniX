@@ -3,9 +3,9 @@ import { FileOpSection } from '@/components/video/FileOpSection';
 
 export default function BurnSubtitlesPage() {
   return (
-    <ToolPageShell module="video" moduleLabel="Video" title="Burn Subtitles" backHref="/video">
+    <ToolPageShell module="video" moduleLabel="Video" title="Add Subtitles" backHref="/video">
       <FileOpSection
-        title="Burn-in Subtitles"
+        title="Add subtitles"
         endpoint="/api/video/burn-subtitles"
         fileFields={[
           { name: 'file', label: 'Video', accept: 'video/*' },

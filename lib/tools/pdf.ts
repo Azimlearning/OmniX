@@ -4,7 +4,7 @@ import type { GalleryTool } from './types';
 // Design/omnix-cafe/03-components.md's MenuTable. title/description stay literal.
 // icon keys resolve through components/icons/CafeIcons.tsx.
 export const PDF_TOOLS: GalleryTool[] = [
-  { id: 'merge', icon: 'blend', title: 'Merge PDF', productName: 'House Blend', description: 'Combine PDFs in the order you choose, with an optional output name.', leaves: true, category: 'Organize' },
+  { id: 'merge', icon: 'blend', title: 'Merge PDF', productName: 'House Blend', description: 'Combine PDFs in the order you choose.', category: 'Organize' },
   { id: 'split', icon: 'split', title: 'Split PDF', productName: 'Single-Origin Pour', description: 'Cut a PDF by page ranges, page count or file size.', category: 'Organize' },
   { id: 'split-by-size', icon: 'split', title: 'Split by Size', productName: 'Measured Split', description: 'Cut a PDF into parts that fit an upload or email limit.', category: 'Organize' },
   { id: 'split-by-bookmarks', icon: 'split', title: 'Split by Bookmarks', productName: 'Chapter Pour', description: 'Make a PDF for each chapter, using its bookmarks.', category: 'Organize' },
@@ -53,7 +53,7 @@ export const PDF_TOOLS: GalleryTool[] = [
   { id: 'remove-images', icon: 'redact', title: 'Remove Images', productName: 'Plain Leaf', description: 'Take every picture out and keep the text.', category: 'Edit' },
   { id: 'add-blank-pages', icon: 'split', title: 'Add Blank Pages', productName: 'Fresh Sheet', description: 'Insert blank pages into a PDF.', category: 'Edit' },
   { id: 'scale-pages', icon: 'trim', title: 'Scale Pages', productName: 'Measured Pour', description: 'Make page content larger or smaller on the same paper.', category: 'Edit' },
-  { id: 'adjust-colours', icon: 'trim', title: 'Adjust Colour/Contrast', productName: 'Tone Balance', description: 'Fix faded or dark pages with brightness and contrast.', category: 'Edit' },
+  { id: 'adjust-colours', icon: 'trim', title: 'Adjust Colours', productName: 'Tone Balance', description: 'Fix faded or dark pages with brightness and contrast.', category: 'Edit' },
   { id: 'desaturate', icon: 'trim', title: 'Desaturate PDF', productName: 'Quiet Tone', description: 'Turn a PDF black and white.', category: 'Edit' },
   { id: 'scanner-effect', icon: 'trim', title: 'Scanner Effect', productName: 'Scan Finish', description: 'Make a clean PDF look printed and scanned.', category: 'Edit' },
   { id: 'multi-page-layout', icon: 'restack', title: 'Multi-page Layout', productName: 'Compact Pour', description: 'Fit several pages on each sheet.', category: 'Edit' },

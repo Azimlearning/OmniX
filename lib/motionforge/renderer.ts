@@ -19,7 +19,6 @@ import { rm } from 'fs/promises';
 import { env } from '@/config/env';
 import type { spawn as SpawnType } from 'child_process';
 
-// eslint-disable-next-line no-eval
 const spawn: typeof SpawnType = eval('require')('child_process').spawn;
 
 const moduleDir = dirname(fileURLToPath(import.meta.url));

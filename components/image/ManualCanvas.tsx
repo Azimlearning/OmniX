@@ -435,8 +435,8 @@ export default function ManualCanvas() {
   }
 
   return (
-    <section className="space-y-3 border-t pt-6">
-      <h2 className="text-lg font-medium">Manual Editor</h2>
+    <section className="tool-panel space-y-3">
+      <h2 className="text-lg font-medium">Layers</h2>
       <p className="text-xs text-gray-500">
         Layers, crop, resize and rotate, filters, an eraser and text. Everything stays in your browser until you save, and no AI is used.
       </p>
@@ -460,7 +460,7 @@ export default function ManualCanvas() {
             e.target.value = '';
           }}
         />
-        <button type="button" className="px-3 py-1 rounded border text-sm bg-white" onClick={addTextLayer}>
+        <button type="button" className="px-3 py-1 rounded border text-sm bg-white" data-tour="canvas-text" onClick={addTextLayer}>
           Add Text
         </button>
         <button
@@ -516,6 +516,7 @@ export default function ManualCanvas() {
         <button
           type="button"
           className="px-3 py-1 rounded bg-blue-600 text-white text-sm disabled:opacity-50"
+          data-tour="canvas-save"
           onClick={handleSave}
           disabled={isSaving}
         >
@@ -674,6 +675,7 @@ export default function ManualCanvas() {
       )}
 
       <div
+        data-tour="canvas-stage"
         className="border inline-block max-w-full overflow-auto"
         tabIndex={0}
         role="group"

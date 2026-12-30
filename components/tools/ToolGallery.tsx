@@ -40,13 +40,13 @@ export function ToolGallery({
       <h1>{title}</h1>
       <p className="gallery-intro">{description}</p>
       {tools.length > 12 && (
-        <div className="tool-search">
+        <div className="tool-search" data-tour="tool-search">
           <label htmlFor={searchId}>Find a tool</label>
           <input id={searchId} type="search" autoComplete="off" placeholder="Try shrink, combine or password" value={query} onChange={(event) => setQuery(event.target.value)} />
         </div>
       )}
       {categories.length > 1 && !query.trim() && (
-        <div className="tool-filters" role="group" aria-label={`Filter ${title} by category`}>
+        <div className="tool-filters" data-tour="tool-filters" role="group" aria-label={`Filter ${title} by category`}>
           <button type="button" className="filter-chip" data-active={activeCategory === null} onClick={() => setActiveCategory(null)}>
             All
           </button>
@@ -64,11 +64,12 @@ export function ToolGallery({
         </div>
       )}
       <section className="tool-grid" aria-label={`${title} tools`}>
-        {visibleTools.map((tool) => (
+        {visibleTools.map((tool, index) => (
           <Link
             key={tool.id}
             href={tool.href ?? `${basePath}/${tool.id}`}
             className="tool-card"
+            data-tour={index === 0 ? 'tool-card' : undefined}
             style={{ '--card-accent': accent.fill } as React.CSSProperties}
           >
             <span className="tool-icon" style={{ background: accent.fill, color: accent.text }}>

@@ -49,14 +49,14 @@ export function FaceSwapVideoSection() {
     <h2 className="text-lg font-medium">Face Swap (video)</h2>
     <p className="text-xs text-gray-500">Replace a person in a video using a reference face. This is a long-running cloud/GPU job; the original audio is kept where the provider supports it.</p>
     <div>
-      <label className="block text-sm font-medium">Reference face image</label>
-      <Dropzone accept="image/*" disabled={isRunning} onFilesSelected={(files) => setSourceFace(files[0] ?? null)}>
+      <p className="field-label">Reference face image</p>
+      <Dropzone label="Select photo" hint="or drop it here" accept="image/*" disabled={isRunning} onFilesSelected={(files) => setSourceFace(files[0] ?? null)}>
         {sourceFace && <p className="text-xs text-gray-500">Selected: {sourceFace.name}</p>}
       </Dropzone>
     </div>
     <div>
-      <label className="block text-sm font-medium">Target video</label>
-      <Dropzone accept="video/*" disabled={isRunning} onFilesSelected={(files) => setTargetVideo(files[0] ?? null)}>
+      <p className="field-label">Target video</p>
+      <Dropzone label="Select video" hint="or drop it here" accept="video/*" disabled={isRunning} onFilesSelected={(files) => setTargetVideo(files[0] ?? null)}>
         {targetVideo && <p className="text-xs text-gray-500">Selected: {targetVideo.name}</p>}
       </Dropzone>
     </div>

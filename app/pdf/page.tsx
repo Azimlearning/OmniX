@@ -5,8 +5,8 @@ export default function PdfManagerPage() {
   return (
     <ToolGallery
       module="pdf"
-      title="The Matcha Bar — PDF Manager"
-      description="Every PDF operation is a product on the counter. Pick one to open its order ticket — OmniX makes it clear before anything leaves your device."
+      title="PDF tools"
+      description="Pick a tool, add a file and download the result. Everything here runs on your own server unless a card says Sent to AI."
       tools={PDF_TOOLS}
     />
   );

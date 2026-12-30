@@ -9,7 +9,9 @@ import { DownloadLink } from '@/components/video/DownloadLink';
 interface FieldConfig {
   name: string;
   label: string;
-  type?: 'text' | 'number';
+  type?: 'text' | 'number' | 'select';
+  /** For type 'select': the value sent and what the person reads. */
+  options?: Array<{ value: string; label: string }>;
   defaultValue?: string;
   optional?: boolean;
 }
@@ -49,6 +51,22 @@ export function FileOpSection({
 
   // Stop polling when the page is left.
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  // A result belongs to the files and settings that made it, so any change takes the old one away.
+  function clearResult() {
+    setResult(null);
+    setStatus('');
+  }
+
+  function changeFiles(name: string, files: File[]) {
+    setFilesByField((current) => ({ ...current, [name]: files }));
+    clearResult();
+  }
+
+  function changeValue(name: string, value: string) {
+    setFieldValues((current) => ({ ...current, [name]: value }));
+    clearResult();
+  }
 
   async function handleSubmit() {
     for (const ff of fileFields) {
@@ -102,20 +120,23 @@ export function FileOpSection({
       {outputHint && <p className="text-xs text-gray-500">{outputHint}</p>}
       {fileFields.map((ff) => (
         <div key={ff.name}>
-          <label className="block text-sm font-medium">{ff.label}</label>
+          <p className="field-label">{ff.label}</p>
           <Dropzone
+            label={ff.multiple ? 'Select files' : 'Select file'}
+            hint={ff.multiple ? 'or drop them here' : 'or drop it here'}
             accept={ff.accept}
             multiple={ff.multiple}
             disabled={isRunning}
-            onFilesSelected={(files) => setFilesByField((s) => ({ ...s, [ff.name]: files }))}
+            onFilesSelected={(files) => changeFiles(ff.name, ff.multiple ? [...(filesByField[ff.name] ?? []), ...files] : files)}
           >
             {ff.reorderable && ff.multiple ? (
               <ReorderableFileList
                 files={filesByField[ff.name] ?? []}
-                onReorder={(files) => setFilesByField((s) => ({ ...s, [ff.name]: files }))}
+                onReorder={(files) => changeFiles(ff.name, files)}
+                onRemove={(file) => changeFiles(ff.name, (filesByField[ff.name] ?? []).filter((entry) => entry !== file))}
                 disabled={isRunning}
                 label="Order"
-                hint="Drag to reorder — clips join from top to bottom."
+                hint="Drag to reorder. The first clip plays first."
               />
             ) : (
               (filesByField[ff.name]?.length ?? 0) > 0 && (
@@ -127,19 +148,27 @@ export function FileOpSection({
           </Dropzone>
         </div>
       ))}
-      {fields.map((f) => (
+      {fields.length > 0 && <div className="space-y-3" data-tour="tool-fields">{fields.map((f) => (
         <div key={f.name}>
           <label htmlFor={`${slug}-${f.name}`} className="block text-sm font-medium">{f.label}</label>
-          <input
-            id={`${slug}-${f.name}`}
-            type={f.type ?? 'text'}
-            className="w-full border p-2"
-            value={fieldValues[f.name] ?? ''}
-            onChange={(e) => setFieldValues((v) => ({ ...v, [f.name]: e.target.value }))}
-          />
+          {f.type === 'select' ? (
+            <select id={`${slug}-${f.name}`} className="w-full border p-2" value={fieldValues[f.name] ?? ''} onChange={(e) => changeValue(f.name, e.target.value)}>
+              {f.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          ) : (
+            <input
+              id={`${slug}-${f.name}`}
+              type={f.type ?? 'text'}
+              className="w-full border p-2"
+              value={fieldValues[f.name] ?? ''}
+              step={f.type === 'number' ? 'any' : undefined}
+              min={f.type === 'number' ? 0 : undefined}
+              onChange={(e) => changeValue(f.name, e.target.value)}
+            />
+          )}
         </div>
-      ))}
-      <button onClick={handleSubmit} disabled={isRunning}>
+      ))}</div>}
+      <button type="button" data-tour="tool-run" onClick={handleSubmit} disabled={isRunning}>
         {isRunning ? 'Processing…' : title}
       </button>
       {progress != null && isRunning && (
@@ -147,7 +176,7 @@ export function FileOpSection({
           <div className="bg-blue-600 h-2" style={{ width: `${progress}%` }} />
         </div>
       )}
-      <p className="text-sm">{status}</p>
+      <p className="tool-status" role="status">{status}</p>
       {result?.status === 'done' && <DownloadLink jobId={result.id} />}
       {result?.output_path && (
         <p className="text-xs text-gray-500">

@@ -53,13 +53,15 @@ export function ReorderableFileList({
       const id = fileId(file);
       if (requested.current.has(id)) continue;
       requested.current.add(id);
+      let thumbnail: Promise<string | null> | undefined;
       if (file.type.startsWith('image/')) {
         const url = URL.createObjectURL(file);
         objectUrls.current.push(url);
-        setThumbnails((current) => ({ ...current, [id]: url }));
-      } else if (getThumbnail) {
-        void getThumbnail(file).then((url) => setThumbnails((current) => ({ ...current, [id]: url })));
+        thumbnail = Promise.resolve(url);
+      } else {
+        thumbnail = getThumbnail?.(file);
       }
+      void thumbnail?.then((url) => setThumbnails((current) => ({ ...current, [id]: url })));
     }
   }, [files, getThumbnail]);
 

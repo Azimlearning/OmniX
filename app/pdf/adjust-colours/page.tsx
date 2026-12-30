@@ -3,9 +3,9 @@ import { FileOpSection } from '@/components/pdf/FileOpSection';
 
 export default function AdjustColoursPage() {
   return (
-    <ToolPageShell module="pdf" moduleLabel="PDF" title="Adjust Colour/Contrast" backHref="/pdf">
+    <ToolPageShell module="pdf" moduleLabel="PDF" title="Adjust Colours" backHref="/pdf">
       <FileOpSection
-        title="Adjust Colour/Contrast"
+        title="Adjust Colours"
         endpoint="/api/pdf/adjust-colours"
         multiple
         fields={[

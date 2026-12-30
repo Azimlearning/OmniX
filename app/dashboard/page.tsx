@@ -24,10 +24,10 @@ export default async function DashboardPage() {
         <p className="mt-1 text-sm text-gray-600">Every job, its file and what it cost. Tools that run here are free, and AI tools show an estimate.</p>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-tour="ledger-spend">
         <Metric label="Estimated spend so far" value={money(summary.totalCost)} />
         <Metric label="Recorded jobs" value={String(summary.totalJobs)} />
-        <Metric label="Saved outputs" value={String(jobs.filter((job) => job.output_path).length)} />
+        <Metric label="Saved outputs" value={String(summary.savedOutputs)} />
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
@@ -35,9 +35,9 @@ export default async function DashboardPage() {
         <SummaryTable title="Spend by provider" rows={summary.byProvider.map((row) => [row.provider, String(row.jobs), money(row.cost)])} />
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-medium">The Route Slip</h2>
-        <p className="text-xs text-gray-500">Order is the live fallback order: House Blend is local, Guest Roaster is a paid API, and Private Reserve is a rented cloud GPU. “Configured” only means the server has the key it needs. The key itself is never shown.</p>
+      <section className="space-y-3" data-tour="ledger-services">
+        <h2 className="text-lg font-medium">AI services</h2>
+        <p className="text-xs text-gray-500">Each list is tried from the top down, so if one service fails the next takes over. “Configured” means the server has the key it needs. The key itself is never shown.</p>
         <div className="grid gap-3 md:grid-cols-2">
           {providerChainCatalog.map((chain) => (
             <article key={chain.feature} className="rounded border p-4">
@@ -55,7 +55,7 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3" data-tour="ledger-jobs">
         <h2 className="text-lg font-medium">Recent jobs and outputs</h2>
         {jobs.length === 0 ? <p className="text-sm text-gray-500">No jobs recorded yet.</p> : (
           <div className="overflow-x-auto rounded border">

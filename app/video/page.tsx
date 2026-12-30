@@ -5,8 +5,8 @@ export default function VideoEditorPage() {
   return (
     <ToolGallery
       module="video"
-      title="The Steam Press — Video Editor"
-      description="Motion, pressed to order. Pick one function to open a focused workspace — processing and AI cost information stays attached to the action."
+      title="Video tools"
+      description="Cut, join, convert and caption clips, or open the full editor. The AI tools show a price first."
       tools={VIDEO_TOOLS}
     />
   );

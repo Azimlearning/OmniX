@@ -12,12 +12,12 @@ const moduleLinks: { href: string; label: string; module: ModuleId }[] = [
   { href: '/image', label: 'Image', module: 'image' },
   { href: '/face', label: 'Face', module: 'face' },
 ];
-const trailingLinks = [{ href: '/dashboard', label: 'Dashboard' }];
+const trailingLinks = [{ href: '/dashboard', label: 'Ledger' }];
 
 export function ShellNav() {
   const pathname = usePathname();
   return (
-    <nav className="omnix-nav" aria-label="Primary navigation">
+    <nav className="omnix-nav" data-tour="nav" aria-label="Primary navigation">
       {plainLinks.map((link) => (
         <Link key={link.href} href={link.href} data-active={pathname === link.href}>{link.label}</Link>
       ))}

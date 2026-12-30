@@ -171,7 +171,7 @@ button, input, textarea, select { font: inherit; }
 .tool-card:hover .tool-icon svg { transform: scale(1.12); }
 .product-tag { display: block; margin-top: 16px; font-family: var(--font-space-mono), monospace; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-muted); }
 .tool-title { margin-top: 6px; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: 20px; line-height: 1.1; text-transform: uppercase; }
-.tool-description { display: -webkit-box; overflow: hidden; margin-top: 8px; color: inherit; font-size: 14px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.tool-description { display: -webkit-box; overflow: hidden; margin-top: 8px; color: inherit; font-size: 14px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .tool-footer { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px dashed currentColor; font-family: var(--font-space-mono), monospace; font-size: 12px; }
 /* Decorative barcode strip — a receipt's foot, purely visual */
 .tool-barcode {
@@ -205,7 +205,7 @@ button, input, textarea, select { font: inherit; }
 .module-image { --module-color: var(--image); }
 .module-face { --module-color: var(--face); }
 .module-kicker { margin-bottom: 8px; font-family: var(--font-space-mono), monospace; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
-.module-page h1, .dashboard-page h1 { margin: 0; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: clamp(40px, 5vw, 56px); line-height: 1; letter-spacing: -1px; text-transform: uppercase; }
+.module-page h1, .dashboard-page h1 { margin: 0; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: clamp(40px, 5vw, 56px); line-height: 1; letter-spacing: -1px; text-transform: uppercase; overflow-wrap: break-word; }
 .module-page h2, .dashboard-page h2 { font-family: var(--font-archivo-black), Impact, sans-serif; font-size: 20px; letter-spacing: .5px; text-transform: uppercase; }
 .module-page h3, .dashboard-page h3 { font-family: var(--font-archivo-black), Impact, sans-serif; text-transform: uppercase; }
 .tool-panel { border: 1px solid var(--foreground); padding: 24px; background: var(--background); }
@@ -220,12 +220,29 @@ button, input, textarea, select { font: inherit; }
 }
 .result-link:hover { background: var(--background); color: var(--foreground) !important; }
 
+/* A tick box with a sentence beside it reads as a sentence, not as a heading. */
+.module-page label:has(> input[type="checkbox"]) { font-family: var(--font-work-sans), Arial, sans-serif; font-size: 14px; font-weight: 400; letter-spacing: 0; line-height: 1.5; text-transform: none; }
+.focused-tool-page > h1 { margin-bottom: 24px; }
+.tool-panel > .tool-note { margin-bottom: 16px; }
+
+/* Tour (public/onboarding) in the cafe's own colours: ink on paper, no rounded corners. */
+html:root { --ob-primary: var(--foreground); --ob-accent: var(--pdf); --ob-panel-a: var(--pdf); --ob-panel-b: var(--pdf); --ob-launcher-bg: var(--foreground); --ob-card: var(--background); --ob-ink: var(--foreground); --ob-text: var(--ink-muted); --ob-line: var(--border-muted); --ob-soft: var(--surface-sunken); --ob-pic: var(--background); }
+.ob-root, .ob-launcher { font-family: var(--font-work-sans), Arial, sans-serif !important; }
+.ob-panel { color: var(--foreground) !important; }
+.omnix-app .ob-chap, .omnix-app .ob-done .ob-tick, .omnix-app .ob-tick-flash { color: var(--foreground); }
+.omnix-app .ob-card, .omnix-app .ob-bubble, .omnix-app .ob-panel-list, .omnix-app .ob-item, .omnix-app .ob-pic, .omnix-app .ob-panel { border-radius: 0; }
+/* The site styles every button as a main action. Inside the tour only the next step is one. */
+.omnix-app .ob-btn:not(.pri), .omnix-app .ob-skip, .omnix-app .ob-item, .omnix-app .ob-link, .omnix-app .ob-x { background: transparent !important; color: var(--foreground) !important; }
+.omnix-app .ob-skip, .omnix-app .ob-item, .omnix-app .ob-link, .omnix-app .ob-x { min-height: 32px; border: 0 !important; padding: 6px; font-family: var(--font-work-sans), Arial, sans-serif !important; font-size: 14px !important; letter-spacing: 0 !important; text-transform: none !important; }
+.omnix-app .ob-skip, .omnix-app .ob-link { text-decoration: underline; }
+.omnix-app .ob-item:hover, .omnix-app .ob-x:hover { background: var(--surface-sunken) !important; }
+
 /* Home shelf: getting started, then the tools and files this person keeps coming back to. */
 .home-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; }
 .start-card, .usual-card { border: 1px solid var(--foreground); background: var(--background); padding: 24px; }
 .start-card h2, .usual-card h2 { margin: 0; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: 20px; text-transform: uppercase; }
 .usual-card h3 { margin: 20px 0 4px; font-size: 14px; font-weight: 600; }
-.start-head { display: flex; align-items: center; gap: 12px; }
+.start-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .start-head span { margin-left: auto; font-size: 13px; color: var(--ink-muted); }
 .omnix-app .start-head button { min-height: 32px; background: transparent !important; color: var(--foreground) !important; padding: 4px 10px; font-size: 10px; }
 .start-card ol { display: grid; gap: 14px; margin: 20px 0 0; padding: 0; list-style: none; }
@@ -252,7 +269,7 @@ button, input, textarea, select { font: inherit; }
 .tool-search input { width: 100%; min-height: 48px; border: 1px solid var(--foreground); background: var(--background); padding: 8px 12px; font-size: 16px; }
 
 /* Text that goes with a tool: what it does, how it is going, and the files it will use. */
-.tool-note { display: block; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); overflow-wrap: anywhere; }
+.tool-note { display: block; margin-block: 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); overflow-wrap: anywhere; }
 .tool-status { min-height: 1.6em; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 .tool-status[data-tone="error"] { color: var(--error); font-weight: 600; }
 .tool-files { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
@@ -298,7 +315,7 @@ button, input, textarea, select { font: inherit; }
 .split-action-area { margin-top: auto; border-top: 1px solid var(--rule); padding: 18px 24px 24px; }
 .split-action-area p { min-height: 20px; margin: 0 0 12px; color: var(--ink-muted); font-size: 13px; }
 .split-action-area button, .split-action-area .result-link { display: block; width: 100%; text-align: center; }
-.module-page label { margin-bottom: 4px; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+.module-page label, .field-label { margin-bottom: 4px; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
 .module-page code, .dashboard-page code { font-family: var(--font-space-mono), monospace; }
 .module-page .text-gray-500, .module-page .text-gray-400, .dashboard-page .text-gray-500, .dashboard-page .text-gray-600 { color: var(--ink-muted) !important; }
 .module-page .rounded, .dashboard-page .rounded { border-radius: 0 !important; }
@@ -376,7 +393,7 @@ button, input, textarea, select { font: inherit; }
 .nav-item-with-menu:hover, .nav-item-with-menu[data-open="true"] { background: var(--foreground); }
 .nav-item-with-menu:hover .nav-trigger-link, .nav-item-with-menu[data-open="true"] .nav-trigger-link,
 .nav-item-with-menu:hover .nav-dropdown-caret, .nav-item-with-menu[data-open="true"] .nav-dropdown-caret { color: var(--background) !important; }
-.nav-dropdown-caret { min-height: auto !important; border: none !important; border-left: 1px solid var(--foreground) !important; background: transparent !important; color: var(--foreground) !important; padding: 4px 8px !important; font-size: 9px !important; }
+.nav-dropdown-caret { min-height: auto !important; border: none !important; border-left: 1px solid var(--foreground) !important; background: transparent !important; color: var(--foreground) !important; padding: 4px 9px !important; font-size: 14px !important; line-height: 1 !important; }
 .nav-item-with-menu:hover .nav-dropdown-caret, .nav-item-with-menu[data-open="true"] .nav-dropdown-caret { border-left-color: var(--background) !important; }
 .nav-dropdown-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-height: 70vh; overflow-y: auto; border: 1px solid var(--foreground); background: var(--background); padding: 16px; }
 .nav-dropdown-group-label { margin: 0 0 6px; font-family: var(--font-space-mono), monospace; font-size: 10px; letter-spacing: .08em; color: var(--ink-muted); text-transform: uppercase; }

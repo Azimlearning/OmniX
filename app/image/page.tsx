@@ -5,8 +5,8 @@ export default function ImageEditorPage() {
   return (
     <ToolGallery
       module="image"
-      title="The Darkroom: Image Editor"
-      description="Prints developed on request. Choose a focused workspace — OmniX labels whether your image stays local or is sent to an AI provider."
+      title="Image tools"
+      description="Edit pictures in layers for free, or describe what you want and let AI make it."
       tools={IMAGE_TOOLS}
     />
   );
