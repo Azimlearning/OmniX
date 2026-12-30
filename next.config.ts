@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
       'node_modules/@tesseract.js-data/eng/4.0.0_best_int/**',
       'node_modules/tesseract.js/src/**',
       'node_modules/tesseract.js-core/**',
+      // What its worker script needs. The worker starts from a path, so the build does not follow it.
+      'node_modules/{bmp-js,is-url,regenerator-runtime,wasm-feature-detect,zlibjs}/**',
     ],
   },
   experimental: {
