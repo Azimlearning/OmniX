@@ -11,7 +11,7 @@ Plan: [public site](../plans/2026-12-30-public-site.md)
 - [x] 7. Daily AI budget (SQLite and Neon)
 - [x] 8. Daily clean-up of visitor files
 - [x] 9. Owner's "check my AI services" button
-- [ ] 10. Tests, browser checks, docs, deploy, live check
+- [x] 10. Tests, browser checks, docs, deploy, live check
 
 ## How it was checked
 
@@ -21,5 +21,13 @@ Plan: [public site](../plans/2026-12-30-public-site.md)
 - With a 10 cent budget, the swap that would go over it was refused before any provider was called.
 - The password-only build still sends everyone to sign in, and slows down guessing.
 - The guided tour was run on desktop and phone sizes.
+- **On the live site:** every free PDF tool, a 4.7 MB upload through Blob, every video tool, the timeline editor's export, the closed areas, the icons and the phone layout.
+
+### Found only on the live site, and fixed
+
+- PDF to pictures, pictures to PDF and OCR failed: Next.js 16.2 leaves sharp's library out of the Vercel build. `next.config.ts` now adds it. Next.js 16.3 is reported to fix this, so the lines can go after that upgrade.
+- OCR then waited forever: the text reader's worker could not find its own small packages. They are added in the same place.
+- Visitors saw the raw technical error. They now get one plain sentence, and the detail stays in the server log.
+- Clips with an odd width or height, common in screen recordings, were refused by trim, convert and subtitles. They now lose one pixel instead.
 
 **Not checked yet:** a real paid call to any AI service (the keys exist only on Vercel), the Neon database (not connected), Safari and Firefox, and a real camera.

@@ -3,7 +3,7 @@
 import {
   ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, CanvasSource, Conversion, Input, Mp3OutputFormat,
   Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, VideoSample, VideoSampleSource, canEncodeAudio, canEncodeVideo,
-  type ConversionOptions, type InputAudioTrack, type OutputFormat,
+  type ConversionOptions, type InputAudioTrack, type InputVideoTrack, type OutputFormat,
 } from 'mediabunny';
 import { renderOptionsError } from '@/lib/motionforge/limits';
 import { parseSubtitles, type Cue } from './subtitles';
@@ -74,17 +74,25 @@ const needsPicture = async (input: Input, name: string) => {
   return track;
 };
 
+const even = (n: number) => Math.max(2, n - (n % 2));
+
+/** H.264 has no odd frame sizes, and screen recordings often do. This squeezes the picture by one pixel. */
+function evenSize(track: InputVideoTrack) {
+  const [width, height] = [even(track.displayWidth), even(track.displayHeight)];
+  return width === track.displayWidth && height === track.displayHeight ? {} : { width, height, fit: 'fill' as const, allowRotationMetadata: false };
+}
+
 export async function trim(file: File, start: number, duration: number, run: BrowserRun): Promise<BrowserResult> {
   if (!(start >= 0) || !(duration > 0)) throw new Error('Start must be 0 or more, and duration more than 0.');
   await readyToEncode(true);
   return withClip(file, async (input) => {
-    await needsPicture(input, file.name);
+    const picture = await needsPicture(input, file.name);
     const length = await input.computeDuration();
     if (start >= length) throw new Error(`Start is past the end of the video (it is ${length.toFixed(1)} seconds long).`);
     // Always encoded afresh, so the cut lands on the second asked for and not the nearest key frame.
     const blob = await convert(input, new Mp4OutputFormat(), {
       trim: { start, end: Math.min(start + duration, length) },
-      video: { codec: 'avc', bitrate: QUALITY_HIGH, forceTranscode: true },
+      video: { codec: 'avc', bitrate: QUALITY_HIGH, forceTranscode: true, ...evenSize(picture) },
       audio: { codec: 'aac', bitrate: QUALITY_HIGH, forceTranscode: true },
     }, run);
     return { blob, name: renamed(file, '-trimmed.mp4') };
@@ -96,9 +104,9 @@ const QUALITY_FOR = { '18': QUALITY_VERY_HIGH, '23': QUALITY_HIGH, '28': QUALITY
 export async function toMp4(file: File, quality: string, run: BrowserRun): Promise<BrowserResult> {
   await readyToEncode(true);
   return withClip(file, async (input) => {
-    await needsPicture(input, file.name);
+    const picture = await needsPicture(input, file.name);
     const blob = await convert(input, new Mp4OutputFormat(), {
-      video: { codec: 'avc', bitrate: QUALITY_FOR[quality] ?? QUALITY_HIGH, forceTranscode: true },
+      video: { codec: 'avc', bitrate: QUALITY_FOR[quality] ?? QUALITY_HIGH, forceTranscode: true, ...evenSize(picture) },
       audio: { codec: 'aac', bitrate: QUALITY_HIGH },
     }, run);
     return { blob, name: renamed(file, '.mp4') };
@@ -162,11 +170,11 @@ export async function addSubtitles(file: File, subtitles: File, run: BrowserRun)
   await readyToEncode(true);
   return withClip(file, async (input) => {
     const track = await needsPicture(input, file.name);
-    const canvas = new OffscreenCanvas(track.displayWidth, track.displayHeight);
+    const canvas = new OffscreenCanvas(even(track.displayWidth), even(track.displayHeight));
     const pen = canvas.getContext('2d', { alpha: false })!;
     const blob = await convert(input, new Mp4OutputFormat(), {
       video: {
-        codec: 'avc', bitrate: QUALITY_HIGH, forceTranscode: true, allowRotationMetadata: false,
+        ...evenSize(track), codec: 'avc', bitrate: QUALITY_HIGH, forceTranscode: true, allowRotationMetadata: false,
         process: (sample) => {
           sample.draw(pen, 0, 0, canvas.width, canvas.height);
           const showing = cues.filter((cue) => sample.timestamp >= cue.start && sample.timestamp < cue.end);
@@ -205,7 +213,6 @@ async function soundBetween(track: InputAudioTrack | null, from: number, length:
   return mixer.startRendering();
 }
 
-const even = (n: number) => Math.max(2, n - (n % 2));
 const STRETCH_SECONDS = 20;
 
 export async function joinClips(files: File[], run: BrowserRun): Promise<BrowserResult> {

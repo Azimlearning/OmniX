@@ -26,7 +26,8 @@ Entry format:
   - **Logo:** order ticket in the header, browser tab, phone icon, link preview and README. Kit in `docs/brand/kit/`.
 - **Decided:** ADR-038 and ADR-039.
 - **Deviations:** none from the plan in `refdocs/plans/2026-12-30-public-site.md`.
-- **Verified:** see the execution doc.
+- **Fixed after going live:** picture tools and OCR on Vercel (missing files in the build), odd-sized clips, and raw errors shown to visitors.
+- **Verified:** on the live site too, see the execution doc.
 - **Known issues / next steps:** paid services untested with real credit. No Neon database yet, so hosted history is short-lived. Video face swap stays local only.
 
 ### 2026-12-30 — Completion pass: PDF engine finished, tour, home shelf, demo mode, reliability
