@@ -6,17 +6,32 @@
 
 ---
 
+## Where we are (2026-12-30)
+
+The completion pass is on branch `polish/2026-12-30`, **not pushed and not deployed**. Log:
+`refdocs/execution/2026-12-30-completion-pass.md`. Decisions: ADR-031 to ADR-037.
+
+**Deploy soon:** in the built app, every PDF tool that reads pages failed before this branch (ADR-035). The live site was
+built the same way, so it probably has the same fault. This has not been confirmed on the live site.
+
+**Waiting for the owner:** logo choice (`docs/brand/options/`), push and merge, deploy, public demo yes or no, fal
+credit, Gemini billing, RunPod endpoint, photo swap model, new Hugging Face token.
+
+**Dates:** OpenAI retires `whisper-1` on 2027-02-26, which stops captions.
+
+---
+
 ## Phase checklist
 
 | Phase | Module | Status |
 |---|---|---|
-| **P0** | Foundation (Next.js shell, SQLite job model, provider router, Docker Compose) | ✅ Done |
-| **P1** | PDF Manager | ✅ **Done** — 14 functions built; 11 are live-verified, 3 new ones (sign, convert-from-HTML, convert-from-Markdown) are unit-tested + `tsc`-clean but not yet live-verified (Docker was unstable this session) |
-| **P2** | Image Editor | ✅ **Done** — AI generate/edit live-verified; manual canvas (Konva: layers, crop, resize/rotate, filters, eraser mask, text) built & live-verified through the browser. Multi-image blend remains a deferred fast-follow. |
-| **P3** | Video Editor | ✅ **Done — backend + all P3-UI stages (A OpenCut embed, B export bridge, C MotionForge render) built AND interactively browser-verified (2026-06-22).** 5 FFmpeg ops + transcribe live-verified (ffprobe'd); Stages A/B/C driven through a real browser (Playwright MCP) end-to-end — Stage A browser test found+fixed a runtime `TooltipProvider` crash + 2 missing-asset 404s. Only `generate` remains unverified (blocked on fal account balance, not code). |
-| **P3.5** | Cloud-GPU lane | 🔶 **MVP built (2026-06-24), live GPU run gated on a RunPod account** — RunPod Serverless provider (`lib/providers/runpod.ts`, `kind:'gpu'`) appended last in `generateImageChain`; pure `filterChainByForce` router helper drives the "use unrestricted" toggle; `/api/image/generate` honours `force:'gpu'`; P2 image UI has the toggle. `tsc`/build clean, 76 own-code tests pass. **Verified live** (except the GPU call itself): default path still routes to managed (`openai-gpt-image-1`, real PNG); `force:'gpu'` without config → clean failed job naming the lane; invalid `force` → 400. Live GPU image needs `RUNPOD_API_KEY` + a Serverless Flux/SDXL endpoint id (same gate as fal). Video(Wan)/face(P4) GPU entries deferred. |
-| **P4** | Face / AR | 🔶 **Stages A–C built; external live verification pending** — browser AR is verified; photo swap is gated on fal balance/schema; video swap uses documented `fal-ai/pixverse/swap` with an optional RunPod FaceFusion lane, consent gate, and visible video watermark. |
-| **P5** | Polish | 🔶 **Core product polish built** — `/dashboard` delivers job history, spend summaries, safe workspace downloads, and provider-chain/configuration visibility. Final browser regression and paid-service gates remain. |
+| **P0** | Foundation (Next.js shell, SQLite job model, provider router) | ✅ Done |
+| **P1** | PDF Manager | ✅ **Done.** Every tool works in the built app, checked in a browser on 2026-12-30. |
+| **P2** | Image Editor | ✅ **Done.** Canvas checked in a browser. AI generate and edit moved to new model ids that have not been called live yet. Multi-image blend stays deferred. |
+| **P3** | Video Editor | ✅ **Done.** Trim, join, convert, audio and subtitles checked on real files. OpenCut editor, export and MotionForge render checked in June. AI video needs fal credit. |
+| **P3.5** | Cloud-GPU lane | 🔶 **Built, never run live.** Needs a RunPod account and endpoint. |
+| **P4** | Face / AR | 🔶 Live filters work. Video swap needs fal credit. **Photo swap: the fal model looks retired**; replace it or hide the card. |
+| **P5** | Polish | ✅ **Done on the branch.** Tour, getting started list, tool search, plain words, phone layout, sign-in limits, ledger. Waiting for the owner: logo, push, deploy, public demo. |
 
 ---
 
@@ -47,91 +62,23 @@ per-counter component work PDF got, since their tool pages already shared
 
 ---
 
-## P1 — PDF Manager (current phase)
+## P1 — PDF Manager (✅ done)
 
-**Functions (backend first):**
+All PDF work runs inside the app through `lib/boas-pdf/` (ADR-029, ADR-031). No Docker, no outside service.
+Stirling PDF is gone. The function-by-function history up to August 2026 is in the changelog and in git.
 
-| Function | Source | Status |
-|---|---|---|
-| Merge | Stirling PDF (local) | ✅ Done — `/api/pdf/merge` |
-| Summarize | Claude (cloud) | ✅ Done — `/api/pdf/analyze` |
-| Split | Stirling PDF (local) | ✅ Done — `/api/pdf/split` (output is a `.zip`, not `.pdf` — Stirling returns multiple split files) |
-| Compress | Stirling PDF (local) | ✅ Done — `/api/pdf/compress` |
-| Rotate | Stirling PDF (local) | ✅ Done — `/api/pdf/rotate` |
-| Reorder pages | Stirling PDF (local) | ✅ Done — `/api/pdf/reorder` |
-| OCR (Tesseract) | Stirling PDF (local) | ✅ Done — `/api/pdf/ocr` |
-| Convert PDF → Word | Stirling PDF (local) | ✅ Done — `/api/pdf/convert-to-word` |
-| Convert PDF → Image | Stirling PDF (local) | ✅ Done — `/api/pdf/convert-to-image` |
-| Watermark | Stirling PDF (local) | ✅ Done — `/api/pdf/watermark` |
-| Redact (auto, by text match) | Stirling PDF (local) | ✅ Done — `/api/pdf/redact` |
-| Q&A over a document | Claude (cloud) | ✅ **No new backend needed** — same `/api/pdf/analyze` route, just a different `instruction`. UI-only, deferred to the UI pass. |
-| Extract structured data (→ JSON) | Claude (cloud) | ✅ **No new backend needed** — same route, instruction asks Claude to return JSON as plain text (no schema validation — personal tool, a human reads the result). UI-only, deferred. |
-| Rewrite/condense sections | Claude (cloud) | ✅ **No new backend needed** — same route, different instruction. UI-only, deferred. |
-| Sign (digital certificate) | Stirling PDF (local) | ✅ Done, unit-tested, not yet live-verified — `/api/pdf/sign` (`cert-sign`; supports PKCS12/PFX/JKS/PEM/SERVER) |
-| Convert HTML → PDF | Stirling PDF (local) | ✅ Done, unit-tested, not yet live-verified — `/api/pdf/convert-from-html` |
-| Convert Markdown → PDF | Stirling PDF (local) | ✅ Done, unit-tested, not yet live-verified — `/api/pdf/convert-from-markdown` |
-| Batch pipelines (chain multiple operations) | Stirling PDF (local) | ⬜ **Deliberately deferred** — every individual operation already has its own working endpoint, so chaining is a convenience feature, not a capability gap. Stirling's pipeline controller also has two real reliability concerns found during research: it swallows internal exceptions and returns an empty 200 instead of an error, and its JSON request shape needs one more field-name check (`operations` vs `pipeline`) against `PipelineConfig.java` before it could be wired up safely. Not worth the risk for a single-user tool right now. |
+- Every tool on `/pdf` has a working backend, including OCR, protect, unlock, certificate signing, PDF to image,
+  split by bookmarks and remove images. "Ask Claude" is the only PDF tool that costs money.
+- Known limits, each shown to the user: stamped text supports Latin, Greek and Cyrillic; OCR reads English; Word and
+  Excel output keeps text and tables, not the page design; signing needs a PKCS#12 or PEM certificate; the PDF/A tool
+  is not certified.
+- **Not built, on purpose:** batch pipelines (chaining several tools in one go).
 
-> Endpoint details for the Stirling operations above were researched and source-cited against the live `Stirling-Tools/Stirling-PDF` GitHub source — see `refdocs/execution/2026-06-19-pdf-manager-functions.md` for the original 8, and the 2026-06-20 changelog entry for sign/HTML/Markdown.
-
-**11 of 14 backend functions are live-verified (2026-06-20).** `merge`, `analyze`, `rotate`, `compress`, `watermark`, `redact`, `split`, `reorder`, `ocr`, `convert-to-word`, `convert-to-image` were run end-to-end against a real running Stirling PDF container (image `stirlingtools/stirling-pdf:latest`, v2.13.1) + the real Claude API key, with real multi-page PDFs — all returned `done` with **valid output files** (verified by `file`: 7-page merged PDF, a 2-file split `.zip`, real `.docx` and `.png`), all persisted to the SQLite job ledger; Claude `analyze` logged a real `$0.0009` cost.
-
-Three real bugs were caught only by this live testing (commit `760924c`) — unit tests with fake `fetch` couldn't surface them: (1) `docker-compose.yml` used an outdated env var so Stirling demanded auth; (2) the upload Blob needed an explicit `application/pdf` content-type or convert-to-word 400'd; (3) `addWatermark` had to send `alphabet`/`customColor`/`convertPDFToImage` explicitly (Stirling doesn't apply its own documented defaults) and `opacity` is 0.0–1.0 not 0–100.
-
-**3 newer functions (sign, convert-from-HTML, convert-from-Markdown) are not yet live-verified** — added 2026-06-20 after re-auditing P1 against PRD §5.1 and finding these (plus batch pipelines) were specified but never built, despite this file previously saying P1 was "fully done." Docker Desktop crashed mid-session (`Error response from daemon: Docker Desktop is unable to start`) before the live check could run. Given the watermark/cert-sign pattern of Stirling not applying its own documented field defaults, treat these three as **likely to need one more live-debugging pass**, not as proven.
-
-**UI: ✅ Done.** `app/pdf/page.tsx` exposes all 13 functions with a backend route (everything except the deferred pipeline) — a config-driven `FileOpSection` component for file-based operations (one config block each, not copy-pasted sections), a dedicated `SignSection` for the cert-type-dependent file/field logic, and an `AnalyzeSection` with 4 instruction presets (Summarize/Q&A/Extract-as-JSON/Rewrite) on the existing analyze flow.
-
-**P1 is functionally complete; live-verification of the 3 newest functions is the one open item.** Next phase: P2 Image Editor (manual canvas).
-
-**Fast-follow built, unverified (2026-07-22):** all four phases of the iLovePDF feature-parity gap
-(`refdocs/plans/2026-07-22-pdf-feature-parity.md` + execution doc + ADR-025) were implemented in one
-pass at the user's request — code written directly against source-verified Stirling PDF fields, no
-live Docker run and no new unit tests (explicitly deferred; the user will manually test in production
-and flag bugs). New: `lib/stirling/client.ts` gained `addPassword`/`removePassword`/`repair`/`crop`/
-`addPageNumbers`/`convertToPdfA`/`imagesToPdf`/`convertToPresentation`/`convertToExcel`/`officeToPdf`/
-`convertToMarkdown`/`listFormFields`/`fillForm`. 13 new routes under `app/api/pdf/` (protect, unlock,
-repair, crop, page-numbers, convert-to-pdfa, image-to-pdf, convert-to-powerpoint, convert-to-excel,
-office-to-pdf, convert-to-markdown, form-fields, form-fill), all following the existing local-Stirling
-FormData pattern (not the Vercel-Blob merge path). `app/pdf/page.tsx` gained gallery entries + panels
-for all of these, a Translate preset on the existing Ask-Claude panel (no new backend), a bespoke
-`FormFillSection`, and a bespoke `ComparePdfSection` (new `components/pdf/ComparePdf.tsx` — 100%
-client-side pdf.js render + pixel-diff, no Stirling wrapper exists for Compare PDF, confirmed against
-source). Added dependency: `pdfjs-dist` (worker loaded from a version-pinned CDN URL, same posture as
-P4 Stage A's MediaPipe CDN-first approach). `bunx tsc --noEmit` and `bun run build` are both clean —
-that's the only verification performed. **Everything above needs a real Docker Stirling container and
-a real browser pass before it's trustworthy** — the ADR-025 version-drift risk (`:latest` vs. the
-`main` branch these fields were verified against) and the Phase D form-fill wire-format details
-(`@RequestPart` byte[] binding) are the most likely places a live test finds something to fix.
-
-**UI architecture superseded (2026-07-25):** the single-page-with-`?tool=`-branching architecture
-described above (`app/pdf/page.tsx` exposing everything via inline panels) was restructured — see
-`refdocs/plans/2026-07-25-tool-pages-restructure.md` + ADR-026. All 27 PDF functions (plus Video's 10,
-Image's 3, Face's 3) now live at dedicated routes (`/pdf/merge`, `/pdf/reorder`, etc.); `FileOpSection`
-and friends moved to `components/pdf/*.tsx`; `app/pdf/page.tsx` is now just the gallery. Functionally
-equivalent — same endpoints, same live-verification gaps noted above — plus drag-and-drop upload
-everywhere and drag-to-reorder for Merge, Image-to-PDF, and Reorder Pages (page thumbnails).
-
-**Production Stirling connectivity + Blob storage fixed, Cloud Run deploy blocked on GCP billing (2026-07-26):** a live production test found every Stirling-backed PDF tool (24 of 27) had never worked on `omnix-phi.vercel.app` — `STIRLING_PDF_URL` defaults to `localhost:8080` (unreachable from Vercel), and those routes wrote output to local disk instead of `assetStore()`, so even a successful conversion had no way back to the browser. All 24 routes now write through `assetStore()` (Blob in prod, local disk in dev, same as Merge already did); 19 of them share a new `lib/pdf/route-helpers.ts` batch helper and support multi-file upload (zipped when >1); PDF-to-Word/PowerPoint gained an "OCR first" toggle for scanned PDFs; every route's UI now shows a real download button instead of a raw path. See ADR-027, CHANGELOG 2026-07-26. `bunx tsc --noEmit` and `bun run build` are both clean. **What's still needed:** GCP billing is disabled on the `OmniX` project — Stirling PDF cannot be deployed to Cloud Run and `STIRLING_PDF_URL` cannot be set in Vercel prod until the user enables it (payment method entry, not CLI-automatable): https://console.cloud.google.com/billing/linkedaccount?project=gen-lang-client-0082139257. `OMNIX_STORAGE_MODE=blob`/`BLOB_READ_WRITE_TOKEN` were already live in Vercel production, so the storage-migration half of this fix is effective on next deploy regardless. No live Stirling conversion was run this session (Docker Desktop wasn't up locally).
-
-**Stirling PDF (Docker/Cloud Run) fully retired — Boas-PDF is now the only PDF engine (2026-07-26, ADR-029/030).** `docker-compose.yml` and `lib/stirling/client.ts` are deleted; every PDF route now calls `lib/boas-pdf/` — pure `pdf-lib` + `pdfjs-dist` + `jszip`, in-process, zero network calls. This retires the entire Cloud Run blocker ADR-027 (2026-07-26, same day) had just introduced: no image to version-drift against, no container to deploy or keep warm, no `STIRLING_PDF_URL` to misconfigure, no GCP billing gate to wait on. `lib/boas-pdf/capabilities.ts` is now the single source of truth for what's real vs. stubbed per operation. Some operations are simplified relative to Stirling's Java/LibreOffice/Ghostscript stack — `compress` re-serializes rather than truly recompressing; `pdf-to-word`/`pdf-to-excel` extract plain text into a minimal document shell, not a layout-preserving conversion; `pdf-to-pdfa` rewrites metadata but isn't true PDF/A-conformant — flagged in ADR-029, not hidden.
-
-**Expanded to ~40 total PDF tools reaching near-full Stirling parity (2026-07-27).** New: extract/remove/duplicate/reverse/blank/scale/multi-page-layout/split-by-size/auto-split/table-of-contents/overlay/flatten/remove-blank-pages (page ops); add-text/add-image/add-file-name/remove-annotations/sanitize/auto-rotate/desaturate/adjust-colours/scanner-effect/extract-images (content ops); convert-to-csv/convert-to-rtf (format conversion); metadata read/write, permissions report (encryption/security-filter detection), show-javascript, auto-rename, verify-signature (document inspection). `tsc --noEmit`, `bun test config lib` (92 pass — the 2 fail/2 errors are unrelated pre-existing noise from the vendored `Stirling-PDF` frontend source getting swept into the test glob), and `bun run build` are all clean; live-verified on `omnix-phi.vercel.app`.
-
-**PDF-to-Markdown production upload fix (2026-08-09):** `/api/pdf/convert-to-markdown` previously received every selected PDF in one multipart request; multi-file batches could exceed Vercel's request-body limit and fail with HTTP 413 before the route executed. The PDF-to-Markdown page now uploads source PDFs directly to Vercel Blob under `pdf/convert-inputs/`, posts a small JSON asset-key list, converts through the existing Boas-PDF job path, and removes staged inputs after processing. `bunx tsc --noEmit` passed; focused PDF/Boas tests passed 10/10. Deployed and Ready in Vercel production as deployment `dpl_14fBPPYoSqyoUQzHxpE2FNSo6HkB`; `/pdf/pdf-markdown` returned HTTP 200 through `omnix-phi.vercel.app`.
-
-**Deployment correction (2026-08-10):** A follow-up live inspection found the first production deployment still served the old multipart client bundle, which explains the unchanged 413 message. A cache-free forced deployment (`dpl_E5BL6Av2wgrwRKeF3Ai55tPjR495`) is now Ready and promoted to `omnix-phi.vercel.app`, with the direct-Blob PDF-to-Markdown client and routes included.
-
-**PDF text decoding fix (2026-08-10):** Boas-PDF now supplies PDF.js with its packaged CMaps and standard-font data when extracting text in Node/Vercel. This addresses garbled output from PDFs using CID or encoded fonts. The Unicode extraction regression test passes, `bun run build` passes, and deployment `dpl_2PadVvj46RqvboKmirzYRs7dxPEv` is Ready in production. OCR remains required for image-only PDFs.
-
-**Remaining capability gaps (`capabilities.ts`: `in_progress`/`planned`) — plan exists, not yet built:** OCR, password protect/unlock (encryption — `pdf-lib` has no write-encryption support, needs a different library), certificate signing, PDF-to-image rendering, split/merge by bookmarks, remove images. See `refdocs/plans/2026-07-27-boas-pdf-full-parity.md` + its execution doc for the phased build order (cheapest pure-`pdf-lib` surgery first, encryption/rendering last since both need an unconfirmed dependency validated via a research spike before any route code). Adjacent gaps found by the same audit but not in this plan's scope: true `pdf-to-pdfa` conformance (current `archive()` is a metadata-only stand-in) and `auto-split-scans` (blank/marker-page scan splitting, distinct from the already-available fixed-count `auto-split`).
-
-### How to run the PDF Manager locally
-1. ensure `.env.local` has a real `ANTHROPIC_API_KEY` (copy from `.env.local.example`) — no Docker, no external service needed for any PDF operation now
-2. `bun dev` → open `http://localhost:3000/pdf`
-3. outputs are written to `~/OmniX/workspace/pdf/` (or Blob storage in production, per `OMNIX_STORAGE_MODE`)
-
-**Verification gaps:** the 8 capabilities listed above as `in_progress`/`planned`. Everything else is confirmed live.
+### How to run and check it
+1. `bun dev`, then open `http://localhost:3000/pdf`. Only "Ask Claude" needs a key (`ANTHROPIC_API_KEY`).
+2. Outputs go to `~/OmniX/workspace/pdf/`, or to Blob storage when hosted.
+3. Before a release: `bun run build`, `bun run start`, then `bun run smoke http://localhost:3000`. Unit tests cannot see
+   faults that exist only in the built app (ADR-035).
 
 ---
 
@@ -141,14 +88,14 @@ everywhere and drag-to-reorder for Merge, Image-to-PDF, and Reorder Pages (page 
 
 | Function | Source | Status |
 |---|---|---|
-| Generate (text-to-image) | Gemini 2.5 Flash Image ("Nano Banana") → OpenAI gpt-image-1 → **Hugging Face Inference (FLUX.1-schnell)** fallback → RunPod GPU (forced/last-resort, P3.5) | ✅ Done & live-verified — `/api/image/generate`. **HF fallback live-verified 2026-06-24** (real 1024×1024 PNG via the `nscale`-routed provider, $0.003 est.) — available as an automatic fallback if Gemini/OpenAI both fail, not forced. |
+| Generate (text-to-image) | Gemini 3.1 Flash Lite Image → OpenAI gpt-image-2.5-flare (new ids since 2026-12-30, not called live yet) → **Hugging Face Inference (FLUX.1-schnell)** fallback → RunPod GPU (forced/last-resort, P3.5) | ✅ Done & live-verified — `/api/image/generate`. **HF fallback live-verified 2026-06-24** (real 1024×1024 PNG via the `nscale`-routed provider, $0.003 est.) — available as an automatic fallback if Gemini/OpenAI both fail, not forced. |
 | Edit (inpaint / bg-removal / object swap/remove / style transfer / prompt edit) | Same chain, image+prompt | ✅ Done & live-verified — `/api/image/edit` (one route covers all of these — same prompt-driven pattern as PDF's analyze presets) |
 | Multi-image blend | Same chain, multiple source images | ⬜ Deferred fast-follow — current provider functions take a single `sourceImage`; needs generalizing to an array before this is wired up |
 | Manual canvas (layers, crop, resize, filters, masks, text) | Browser (Konva), no backend | ✅ Done & live-verified — `components/image/ManualCanvas.tsx` + `/api/image/save-canvas` (local save, no provider) |
 
 **Live-verified (2026-06-20):** Both AI routes were run against the real dev server with real prompts. Confirmed: `generate` produced a real 1024×1024 PNG (job `bb3ecaef…`, cost `$0.011`), `edit` (re-editing that same PNG with an edit instruction) produced a real 1024×1536 PNG (job `938eb7ac…`), both persisted to the SQLite job ledger with `status='done'`.
 
-**Known gap — Gemini primary path blocked by a 0-quota free tier, not a code bug:** with `GEMINI_API_KEY` now set, every real call still falls through to the `openai-gpt-image-1` fallback. Direct invocation surfaced the actual cause: Google's free tier has a **hard 0 request/day quota** for `gemini-2.5-flash-preview-image` (`429 RESOURCE_EXHAUSTED`, `limit: 0` on `generate_content_free_tier_requests`) — image generation on this model is not available on the free tier at all, billing must be enabled on the Google AI Studio project (pay-per-use, not a subscription — consistent with CLAUDE.md's "pay-per-use only" constraint). This did usefully prove `runChain`'s fallback logic works correctly end-to-end, not just the happy path. **Action needed:** enable billing on the `OmniX` Google AI Studio project, then re-verify that `generate`/`edit` jobs report `provider: gemini-2.5-flash-image` instead of the OpenAI fallback.
+**Known gap (June 2026, before the model change) — Gemini primary path blocked by a 0-quota free tier, not a code bug:** with `GEMINI_API_KEY` now set, every real call still falls through to the `openai-gpt-image-1` fallback. Direct invocation surfaced the actual cause: Google's free tier has a **hard 0 request/day quota** for `gemini-2.5-flash-preview-image` (`429 RESOURCE_EXHAUSTED`, `limit: 0` on `generate_content_free_tier_requests`) — image generation on this model is not available on the free tier at all, billing must be enabled on the Google AI Studio project (pay-per-use, not a subscription — consistent with CLAUDE.md's "pay-per-use only" constraint). This did usefully prove `runChain`'s fallback logic works correctly end-to-end, not just the happy path. **Action needed:** enable billing on the `OmniX` Google AI Studio project, then re-verify that `generate`/`edit` jobs report `provider: gemini-2.5-flash-image` instead of the OpenAI fallback.
 
 **Manual canvas — live-verified (2026-06-20):** `components/image/ManualCanvas.tsx` (Konva via `react-konva`, dynamically imported with `ssr: false` since Konva touches `window` at import). Covers layers (add image/text, bring-forward/send-backward, delete), drag + resize/rotate via a `Transformer` attached to a `Group` (so transform stays in sync with drag), crop (drag a rect → Apply resets canvas size and re-origins layers), per-image filters (brightness/contrast/blur/grayscale, applied with `node.cache()`), an eraser **mask** (free-draw strokes composited `destination-out`), and editable text (double-click to edit, size/colour controls). Save renders the stage to a 2× PNG and POSTs base64 to `/api/image/save-canvas`, which writes to `~/OmniX/workspace/image/` and logs a `local-canvas` job. **Verified through the real browser (Playwright):** component mounts with no console errors, Add-Text wires selection + the text property panel, and Save produced a real **1600×1200** PNG on disk (800×600 canvas @ 2×) with a `done` job row.
 

@@ -13,6 +13,22 @@ Entry format:
 
 ---
 
+### 2026-12-30 — Completion pass: PDF engine finished, tour, home shelf, demo mode, reliability
+- **Changed:**
+  - **PDF:** every planned tool now works: OCR, protect, unlock, certificate signing, PDF to image, split by bookmarks, remove images. Redact, crop, compress, page numbers, remove blank pages and auto split no longer return wrong results that look fine.
+  - **PDF in the built app:** every tool that reads pages failed in a production build while tests passed. Fixed, and `bun run smoke [url]` now checks 12 tools against the built app.
+  - **Video and face:** trim cuts on the exact second, mismatched clips can be joined, jobs cut off by a restart say so.
+  - **Timeline editor:** it was covered in black blocks and its welcome box was unreadable. It now has its own colours, no empty tabs, working flag stickers and a download link after export.
+  - **Image and providers:** retired model ids replaced, every provider call has a time limit and is written to `api_calls`. The canvas fits a phone screen and the eraser stays on its own layer.
+  - **App:** guided tour, getting started list, usual tools and latest files, tool search by everyday words, plain names, phone layout, limited password guesses, optional public demo (`OMNIX_DEMO=1`, off by default).
+  - **Speed:** split by size about 22 times faster, redact without a match about 9 times, PDF to images about 3 times (figures in the execution doc).
+  - **Tests:** `bun test` runs only our own suites instead of also picking up vendored ones. Engine and route tests check the result, not just the file header.
+  - **Research:** 8,015 competitor App Store reviews in `refdocs/research/2026-12-30-competitor-reviews.md`. Three logo directions in `docs/brand/options/`.
+- **Decided:** ADR-031 to ADR-037.
+- **Deviations:** `@cantoo/pdf-lib` replaced `pdf-lib` everywhere, not only for passwords. See the execution doc.
+- **Verified:** see "How it was checked" in `refdocs/execution/2026-12-30-completion-pass.md`.
+- **Known issues / next steps:** nothing is pushed or deployed. The live site probably has the PDF fault described above. Photo face swap needs a new model (fal's looks retired). `whisper-1` ends on 2027-02-26. No paid call and no live Blob transfer was tested.
+
 ### 2026-08-10 — Fix garbled PDF-to-Markdown text extraction
 - **Changed:** Configured Boas-PDF's PDF.js Node extractor with the packaged CMaps and standard-font data, including explicit Node filesystem factories. This fixes CID/encoded-font PDFs that were exporting glyph-mapped garbage instead of readable Unicode text. Added an accented-Unicode regression assertion.
 - **Verified:** `bunx tsc --noEmit`, Boas-PDF tests (9/9, 48 assertions), and `bun run build` passed. Production deployment `dpl_2PadVvj46RqvboKmirzYRs7dxPEv` completed `READY` and was promoted to `https://omnix-phi.vercel.app`.

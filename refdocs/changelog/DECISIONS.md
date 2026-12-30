@@ -52,6 +52,43 @@ other three stay in quieter accents.
 
 ## Product & Scope
 
+### ADR-037 — The first visit gets a tour, the next visits get a shelf (2026-12-30)
+**Decision:** A guided tour (`public/onboarding/`, configured in `components/onboarding/tourConfig.ts`) runs once on the home page and can be replayed. Under it, `HomeShelf` shows a four-step "Getting started" list whose last step is "come back tomorrow". Once there is history, the same shelf shows the owner's most used tools and latest files. Everything comes from the existing jobs table through `lib/home/shelf.ts`; there is no new table and no tracking.
+**Why:** With more than 50 tools, a newcomer needs one first thing to do, and a returning owner wants the two or three tools they always use. That second part is the real reason to come back.
+**Rejected:** Streaks, badges and reminder emails. They reward opening the app, not finishing work, and the app has no account to email.
+
+### ADR-036 — Optional public demo mode, off by default (2026-12-30)
+**Decision:** `OMNIX_DEMO=1` opens the app without a password and allows only the free PDF tools, with 40 runs in 15 minutes per caller. Everything that costs money, needs FFmpeg or reads job history answers 403. The rule sits in one place (`lib/demo.ts`, called from `proxy.ts`) and is an allowlist, so a new route is closed until someone opens it.
+**Why:** A portfolio link that stops at a password screen shows nothing, and the owner's own deployment must never spend money for a stranger.
+**Trade-offs:** The run limit is kept in memory, so on Vercel it is per server instance. Demo storage on Vercel would sit in `/tmp`, where a result can disappear between two instances. It needs its own project and its own empty storage, never the owner's.
+**Rejected:** A demo account inside the owner's deployment. One mistake would expose real files.
+
+### ADR-035 — Packages that open files by path use `packageDir()`, never `require.resolve` (2026-12-30)
+**Decision:** Fonts, PDF.js character maps and OCR language data are located through `lib/boas-pdf/packages.ts`. `bun run smoke [url]` runs 12 PDF tools against a running production build and is part of the release check.
+**Why:** In a production build, Turbopack replaces the answer of `require.resolve` with a module number. Every tool that reads a page failed with "path must be of type string", while unit tests and `next dev` stayed green. Only the built app could show it.
+**Rejected:** Copying the assets into `public/`. It would make a second copy that goes stale and serve it to the internet for no reason.
+
+### ADR-034 — Password guesses are limited and compared in constant time (2026-12-30)
+**Decision:** `lib/auth/throttle.ts` blocks a caller after repeated wrong passwords and also has a limit across all callers, so changing address does not help. The comparison takes the same time for any guess. After sign-in the owner returns to the page they asked for, and only to a page inside the app.
+**Why:** One password protects the files and the paid keys (ADR-024), and the site is on the public internet.
+**Trade-offs:** The counters are in memory, so each Vercel instance counts by itself. Someone who sends many wrong guesses can also lock the owner out for a while. A long random password remains the real protection.
+
+### ADR-033 — One upload path for every file tool (2026-12-30)
+**Decision:** All file tools send their input through the same client code. Hosted, the browser uploads straight to private Blob storage and sends only the key. Locally, it posts the file. Results larger than 4 MB are sent from storage by a short-lived signed link instead of passing through the function.
+**Why:** Vercel refuses request and response bodies over 4.5 MB. The Markdown tool had been fixed for this in August while every other tool still failed on a large file.
+**ASSUMED:** The signed download link is covered by unit tests only. It has not been run against the live Blob store.
+
+### ADR-032 — Redaction removes the content by redrawing the page (2026-12-30)
+**Decision:** A page with a match is rendered to an image, the matches are painted over, and that image replaces the page. Pages without a match keep their text. Notes and links are removed from the whole file, because they can hold the same words.
+**Why:** The old tool drew a black box over text that was still in the file. Anyone could select it and copy the "redacted" name out.
+**Trade-offs:** A redacted page is a picture, so its text can no longer be selected or searched. On a page that has real text, words that only appear inside a photo are not found; pages that are only pictures are read with OCR.
+**Rejected:** Editing the text operators in place. Fonts with custom encodings, split words and text inside images make it easy to miss something, and a missed word is the one failure this tool may not have.
+
+### ADR-031 — Boas-PDF runs on `@cantoo/pdf-lib`, and all planned capabilities are built (2026-12-30)
+**Decision:** The engine moves from `pdf-lib` to its maintained fork `@cantoo/pdf-lib`, with `@napi-rs/canvas` for rendering, `tesseract.js` with bundled English data for OCR, and `@signpdf` for certificate signing. This closes the gap list of ADR-030. The "fail loudly" rule stays for bad input: tools say what is wrong instead of returning the file unchanged.
+**Why:** `pdf-lib` cannot encrypt or decrypt and is no longer maintained. One engine for everything is simpler than using the fork only for passwords, which was the plan.
+**Trade-offs:** Text can be stamped in Latin, Greek and Cyrillic only. Chinese, Japanese, Korean and Arabic get a clear message, because a font that covers them would add tens of megabytes. OCR reads English. The PDF/A tool does not promise certified conformance.
+
 ### ADR-030 — Unimplemented Boas-PDF capabilities fail loudly (`BoasCapabilityError`), never silently no-op
 **Decision:** Every Boas-PDF operation not yet implemented throws `BoasCapabilityError` via a shared
 `unavailable(operation: string)` helper (`lib/boas-pdf/index.ts`) instead of returning the input

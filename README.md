@@ -1,137 +1,187 @@
+<div align="center">
+
 # OmniX
 
-**OmniX** is a **local-first, single-user AI creative super-tool** — PDF management, video editing, image editing, and AI face features, all behind one Next.js app. Deterministic file work runs locally; generative AI runs through pay-per-use cloud APIs (with optional rented-GPU and fully-local lanes).
+**PDF, video, image and face tools in one app you run yourself.**<br>
+75 tools for one person. The file tools are free and run on your own machine; the AI tools are pay-per-use and show an estimated price first.
 
-> [!NOTE]
-> **This is a personal project for personal use.** OmniX is an integration layer — it stands on the shoulders of the open-source projects credited below. It forks/embeds some, runs others as services, and can optionally run several as local AI engines. See [Built On](#-built-on--forked--referenced-projects).
+<p>
+  <img src="https://img.shields.io/badge/Tools-75-c1e82e?style=for-the-badge" alt="75 tools">
+  <img src="https://img.shields.io/badge/Tests-143_passing-2ea44f?style=for-the-badge" alt="Tests: 143 passing">
+  <img src="https://img.shields.io/badge/Subscription-none-111111?style=for-the-badge" alt="No subscription">
+</p>
 
-> One app. Four modules. Local-first.
+<sub>built with</sub>
 
-| Module | Replaces | Engine(s) |
-|---|---|---|
-| 📄 **PDF Manager** | iLovePDF, Acrobat, Smallpdf | Boas-PDF (native) + Claude (AI) |
-| 🎬 **Video Editor** | CapCut, Premiere, Clipchamp | OpenCut + FFmpeg (local) + Whisper/Higgsfield/fal.ai (cloud) |
-| 🖼️ **Image Editor** | Photoshop, Canva, Firefly | Konva canvas (local) + Nano Banana/gpt-image (cloud) |
-| 🙂 **Face / AI** | FaceApp, Reface, Parallel.Live | fal.ai swap (cloud) + MediaPipe/Jeeliz AR (browser) |
+<p>
+  <img src="https://img.shields.io/badge/Next.js_16-000000?style=flat&logo=nextdotjs&logoColor=white" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/React_19-20232a?style=flat&logo=react&logoColor=61dafb" alt="React 19">
+  <img src="https://img.shields.io/badge/TypeScript-3178c6?style=flat&logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Tailwind_CSS_4-06b6d4?style=flat&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
+  <img src="https://img.shields.io/badge/Bun-000000?style=flat&logo=bun&logoColor=white" alt="Bun">
+  <img src="https://img.shields.io/badge/SQLite-003b57?style=flat&logo=sqlite&logoColor=white" alt="SQLite">
+  <img src="https://img.shields.io/badge/FFmpeg-007808?style=flat&logo=ffmpeg&logoColor=white" alt="FFmpeg">
+</p>
 
----
+</div>
 
-## 🧩 Built On — Forked & Referenced Projects
-
-OmniX would not exist without these. Each is integrated in one of four ways:
-
-- **🔧 Forked / Embedded** — code becomes part of OmniX.
-- **🐳 Run as Service** — run as a container/binary, integrated via its API.
-- **🖥️ Optional Local Engine** — installable open-weight AI engine you can run locally (GPU-recommended) for private, free, unrestricted generation. Off by default on CPU-only hardware.
-- **📖 Reference** — studied for patterns/UX.
-
-| Project | Stars | License | Role in OmniX | Mode |
-|---|---|---|---|---|
-| Boas-PDF | — | Internal | Native OmniX PDF engine | 🔧 Embedded |
-| [OpenCut](https://github.com/OpenCut-app/OpenCut) | ⭐55.9k | MIT | Video timeline editor UI (`classic` branch) | 🔧 Forked / Embedded |
-| [FFmpeg](https://github.com/FFmpeg/FFmpeg) | ⭐48k | LGPL/GPL | Video cut / encode / transcode | 🐳 Run as Service (binary) |
-| [MotionForge](https://github.com/codedbytahir/motionforge) | — | MIT | Programmatic video generation | 🔧 Forked / Embedded |
-| [JeelizFaceFilter](https://github.com/jeeliz/jeelizFaceFilter) | — | Apache-2.0 | Real-time browser AR face filters | 🔧 Forked / Embedded |
-| [MediaPipe](https://github.com/google-ai-edge/mediapipe) | ⭐30k | Apache-2.0 | Face-landmark detection (browser/WASM) | 🔧 Embedded (npm) |
-| [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | ⭐73k | GPL | Local image gen/edit (Stable Diffusion / Flux) | 🖥️ Optional Local Engine |
-| [InvokeAI](https://github.com/invoke-ai/InvokeAI) | ⭐24k | Apache-2.0 | Friendlier local image gen/edit UI | 🖥️ Optional Local Engine |
-| [FaceFusion](https://github.com/facefusion/facefusion) | ⭐28.8k | see repo | Local face swap (photo + video) | 🖥️ Optional Local Engine |
-| [Wunjo CE](https://github.com/wunjo-ce/wunjo) | ⭐1.2k | MIT | Local lip-sync / voice / extras | 🖥️ Optional Local Engine |
-| [Deep-Live-Cam](https://github.com/hacksider/Deep-Live-Cam) | — | see repo | Local real-time face swap (future) | 🖥️ Optional Local Engine |
-| [GIMP](https://github.com/GNOME/gimp) | — | GPL | Image-editor feature/UX reference | 📖 Reference |
-| [OpenAI Whisper](https://github.com/openai/whisper) | ⭐80k | MIT | Transcription (API by default; local if GPU) | ☁️ API / 🖥️ optional |
-
-Run [`scripts/clone-sources.sh`](scripts/clone-sources.sh) to fetch these into `vendor/`, `engines/`, and `reference/`. Those directories are git-ignored — the script reproduces them, so OmniX's own repo stays free of third-party trees (and of GPL obligations, since GPL projects are kept as separate engines/reference, never linked into the app).
-
-### ☁️ Cloud AI providers (pay-per-use)
-
-[Anthropic Claude](https://www.anthropic.com/api) · [OpenAI (gpt-image + Whisper)](https://platform.openai.com/docs/) · [Google Gemini 2.5 Flash Image — "Nano Banana"](https://ai.google.dev/gemini-api/docs/models/gemini-2.5-flash-image) · [fal.ai](https://fal.ai) (face swap + image→video gateway) · [Higgsfield](https://higgsfield.ai) (video gen) · [OpenRouter](https://openrouter.ai) (text/image fallback) · [RunPod](https://runpod.io) (rented Cloud-GPU lane).
+<p align="center"><img src="docs/readme/home.jpg" width="820" alt="OmniX home page with the four counters, the getting started list and the latest files"></p>
 
 ---
 
-## ✨ Why OmniX
+Shrinking a PDF, cutting a clip and removing a background usually means three websites, three accounts and at least one
+subscription. OmniX puts those jobs in one place. File work happens on your own machine. When a tool does send
+something to an AI service, its card says so and shows the estimated price before you press the button.
 
-- 🗂️ **One app, four toolkits** — stop juggling a dozen web tools and subscriptions.
-- 🔒 **Local-first & private** — your files live on your machine; cloud APIs are opt-in per action and clearly labelled 🟢 local vs ☁️ cloud.
-- 💸 **No subscriptions** — pay-per-use API credits only; every AI action shows an estimated cost first, and spend is logged locally.
-- 🔁 **Resilient by design** — a provider router gives every AI function an ordered fallback chain, so one provider being down/over-limit doesn't break a feature.
-- 🧱 **Forkable & auditable** — every component is open source and pinned locally.
+The hosted copy at [omnix-phi.vercel.app](https://omnix-phi.vercel.app) belongs to its owner and asks for a password. To use OmniX, run your own.
 
----
+## Run it locally
 
-## 🏗️ Architecture (short)
+You need [Node.js](https://nodejs.org) 20 or newer, [bun](https://bun.sh), and [FFmpeg](https://ffmpeg.org/download.html) on your PATH for the video tools.
 
-```
-Next.js app (shell · module router · job queue · PROVIDER ROUTER)
-   ├── 🟢 Local:    Boas-PDF · FFmpeg · SQLite · file store
-   ├── ☁️ Managed:  Claude · Nano Banana · gpt-image · Whisper · fal.ai · Higgsfield
-   ├── 🖥️ Browser:  MediaPipe · JeelizFaceFilter (WASM/WebGL AR)
-   └── ⚡ Cloud-GPU: RunPod → ComfyUI/Flux · Wan · FaceFusion (unrestricted, pay-per-hour)
-                    (same engines optionally run locally once a GPU exists)
-```
-
-Full detail: [`refdocs/OmniX-PRD.md`](refdocs/OmniX-PRD.md).
-
----
-
-## 🚀 Getting Started
-
-> The application is implemented. Remaining live-verification gates are paid-provider billing, a
-> deployed RunPod endpoint, and Docker for three newer PDF checks; see
-> [`refdocs/STATUS.md`](refdocs/STATUS.md) for the current checklist.
-
-### Requirements
-- [Node.js](https://nodejs.org/) + [bun](https://bun.sh)
-- [FFmpeg](https://ffmpeg.org/download.html) on your PATH
-- API keys (pay-per-use): OpenAI, Anthropic, Google Gemini, fal.ai, Higgsfield, OpenRouter, RunPod — add to `.env.local`
-
-### Setup (intended)
 ```bash
-# 1. Clone external source projects (forks, engines, references)
-bash scripts/clone-sources.sh
-
-# 2. Install deps
+git clone https://github.com/Azimlearning/OmniX.git && cd OmniX
 bun install
-
-# 3. Run the app
-bun dev                     # http://localhost:3000
+cp .env.local.example .env.local   # optional: only the AI tools need keys
+bun dev
 ```
 
-Open `/dashboard` to review the local job ledger, estimated spend, provider-chain configuration, and
-download outputs recorded in the workspace. The dashboard never exposes API-key values and downloads
-only files attached to a recorded OmniX job.
+Open <http://localhost:3000>. A short tour shows you around on the first visit. Results are saved in `~/OmniX/workspace`.
 
----
+## What it does
 
-## 📁 Repo Layout
+| | |
+|---|---|
+| **PDF**, 59 tools | Merge, split, reorder, compress, convert to and from Office, read scans (OCR), sign with a certificate, protect, unlock, redact, compare, fill in forms. Redacted words are removed from the file, not just covered. Only "Ask Claude" is paid. |
+| **Video**, 10 tools | Trim, join, convert, extract audio and add subtitles with FFmpeg, or open the full timeline editor. AI captions and AI video are paid. |
+| **Image**, 3 tools | A layer canvas with crop, eraser, filters and text, free. AI generate and edit are paid. |
+| **Face**, 3 tools | Live filters that stay in your browser, free. AI face swaps are paid, always ask you to confirm permission, and label the result as AI unless you turn that off. |
+| **The Ledger** | Every job with its file, and an estimate of everything the paid services have charged. |
 
+## Screens
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/pdf.jpg" alt="PDF tools page with search and categories"><br><sub><b>PDF tools.</b> Search by what you want to do, such as "shrink" or "password".</sub></td>
+    <td width="50%"><img src="docs/readme/editor.jpg" alt="Timeline video editor"><br><sub><b>Timeline editor.</b> OpenCut, built in, saving to your own folder.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/readme/canvas.jpg" alt="Layer canvas with a text layer selected"><br><sub><b>Layer canvas.</b> Works in the browser, no AI involved.</sub></td>
+    <td width="50%"><img src="docs/readme/ledger.jpg" alt="The Ledger with spend, services and recent jobs"><br><sub><b>The Ledger.</b> What ran, where the file is, what it cost.</sub></td>
+  </tr>
+</table>
+
+## Architecture
+
+<p align="center">
+  <img src="docs/readme/architecture.png" width="820" alt="Architecture: the browser calls Next.js routes; file tools run in the app, AI tools go through the provider router, and both are recorded in the jobs database">
+</p>
+
+<details>
+<summary>Diagram source (Mermaid)</summary>
+
+```text
+flowchart TB
+    subgraph web["Browser · Next.js pages"]
+        pages["Tool pages<br/>upload, settings, download"]
+        inside["Runs here only<br/>canvas, live filters, timeline editor"]
+    end
+    subgraph server["Your server · Next.js routes"]
+        pdf["lib/boas-pdf<br/>PDF engine"]
+        ff["lib/ffmpeg + lib/video<br/>background jobs"]
+        router["lib/providers<br/>provider router with fallbacks"]
+    end
+    ai["Paid AI services<br/>Claude, Gemini, OpenAI,<br/>fal.ai, Hugging Face, RunPod"]
+    db[("Jobs and cost ledger<br/>SQLite or Neon")]
+    files[("Your files<br/>disk or Vercel Blob")]
+    pages --> pdf & ff & router
+    inside -- "save" --> server
+    router --> ai
+    server -- "every job" --> db
+    server -- "every result" --> files
 ```
-OmniX/
-├── CLAUDE.md                  # AI operating brief (read first)
-├── README.md
-├── scripts/clone-sources.sh   # fetch forked/engine/reference repos
-├── refdocs/
-│   ├── OmniX-PRD.md           # source of truth (what & why)
-│   ├── omnix-sources.md       # original research
-│   ├── changelog/
-│   │   ├── CHANGELOG.md        # mandatory session log
-│   │   └── DECISIONS.md        # ADRs
-│   ├── plans/                  # plan docs (planning skill)
-│   └── execution/              # execution docs (planning skill)
-├── vendor/        # 🔧 forked/embedded (git-ignored)
-├── engines/       # 🖥️ optional local AI engines (git-ignored)
-└── reference/     # 📖 study-only (git-ignored)
+
+</details>
+
+Keys stay on the server and are never sent to the browser. Each AI feature has an ordered list of services: if one
+fails, the next is tried, and every attempt is written to the ledger with its estimated cost.
+The full design is in [`refdocs/OmniX-PRD.md`](refdocs/OmniX-PRD.md), the reasons behind it in [`DECISIONS.md`](refdocs/changelog/DECISIONS.md).
+
+## Honest limits
+
+- **One owner.** There are no accounts. A hosted copy is protected by one password.
+- **Hosted copies cannot run FFmpeg**, so trim, join, convert, audio and subtitles need a local install.
+- **PDF text:** stamped text supports Latin, Greek and Cyrillic letters. OCR reads English. Word and Excel output keeps the text and tables, not the page design.
+- **Redact:** on a page that has real text, words that appear only inside a photo are not found. Check the result before you share it.
+- **AI tools have not all been run with real credit.** Photo face swap currently fails, because the service it used appears to have been retired.
+- **Browsers:** tested in Chrome only.
+- **Costs are estimates.** Your provider's bill is the real figure.
+
+## Tests
+
+| What | Command |
+|---|---|
+| Unit and engine tests (143) | `bun run test` |
+| 12 PDF tools against the built app | `bun run build && bun run start`, then `bun run smoke http://localhost:3000` |
+| Lint | `bun run lint` |
+
+## Deployment
+
+On Vercel, set `OMNIX_OWNER_PASSWORD`, `OMNIX_STORAGE_MODE=blob` and `OMNIX_DB_MODE=neon` with their keys. Every
+setting is explained in [`.env.local.example`](.env.local.example). `OMNIX_DEMO=1` turns a separate deployment into a
+public demo that offers only the free PDF tools.
+
+## Repository layout
+
+```text
+app/          pages and API routes, one folder per tool
+components/   screens; components/video/opencut is the embedded editor
+lib/          PDF engine, FFmpeg, AI providers, jobs, storage, sign-in
+config/       the order in which AI services are tried
+deploy/       optional media worker and the Neon schema
+Design/       the visual system
+refdocs/      status, requirements, decisions, plans, changelog, research
+scripts/      smoke test, and a script that fetches the upstream sources
 ```
 
----
+## Built on
 
-## ⚖️ Legal & Ethics
+OmniX joins together work by other people. Thank you.
 
-For **personal use**. Two boundaries OmniX keeps regardless of which generation lane is used:
+**Inside the app**
 
-- **Respect upstream licenses.** GPL components (ComfyUI, GIMP) are run as separate engines / kept as reference — never linked into OmniX's own source. MIT/Apache components are forked/embedded per their terms. Credit is given above and retained in each vendored repo.
-- **Face swap is consent-gated.** Face-swapping real, identifiable people without consent can be illegal (impersonation, non-consensual imagery). OmniX keeps a consent reminder and an optional watermark/C2PA tag, and is **not** built to produce illegal content.
+| Project | Licence | Used for |
+|---|---|---|
+| [OpenCut classic](https://github.com/opencut-app/opencut-classic) | MIT | Timeline editor, embedded and adapted |
+| [MotionForge](https://github.com/codedbytahir/motionforge) | MIT | Kinetic text videos, embedded and adapted |
+| [FFmpeg](https://github.com/FFmpeg/FFmpeg) | LGPL/GPL | Video and audio work, run as a separate program |
+| [MediaPipe](https://github.com/google-ai-edge/mediapipe) | Apache-2.0 | Face landmarks for the live filters |
+| [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib) | MIT | Writing and encrypting PDFs |
+| [PDF.js](https://github.com/mozilla/pdf.js) | Apache-2.0 | Reading and drawing PDFs |
+| [Tesseract.js](https://github.com/naptha/tesseract.js) | Apache-2.0 | Reading scanned pages |
+| [signpdf](https://github.com/vbuch/node-signpdf) | MIT | Certificate signatures |
+| [Konva](https://github.com/konvajs/konva) | MIT | Layer canvas |
 
----
+**Can be added as separate local or rented engines, not part of this repository:**
+[ComfyUI](https://github.com/comfyanonymous/ComfyUI) (GPL), [InvokeAI](https://github.com/invoke-ai/InvokeAI) (Apache-2.0),
+[FaceFusion](https://github.com/facefusion/facefusion), [Wunjo CE](https://github.com/wunjo-ce/wunjo) (MIT) and
+[Deep-Live-Cam](https://github.com/hacksider/Deep-Live-Cam).
 
-*Built on the open-source projects credited above. Compiled from [`refdocs/OmniX-PRD.md`](refdocs/OmniX-PRD.md) · 2026-06-19.*
+**Studied for features and design:** [Stirling PDF](https://github.com/Stirling-Tools/Stirling-PDF),
+[JeelizFaceFilter](https://github.com/jeeliz/jeelizFaceFilter) (Apache-2.0),
+[GIMP](https://github.com/GNOME/gimp) (GPL) and [Whisper](https://github.com/openai/whisper) (MIT).
+
+[`scripts/clone-sources.sh`](scripts/clone-sources.sh) fetches the upstream sources into folders that git ignores.
+
+## Face swaps
+
+Swapping the face of a real person without their permission can be illegal. OmniX asks for confirmation before every
+swap, on the server as well as on the page, and does not support illegal content.
+
+## Author
+
+[Azimlearning](https://github.com/Azimlearning)
+
+## Licence
+
+No open-source licence has been chosen for OmniX's own code, so all rights are reserved. The projects above keep their own licences.
