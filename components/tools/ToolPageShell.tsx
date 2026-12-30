@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { VisitorNote } from './VisitorNote';
 import type { ModuleId } from '@/lib/tools/types';
 import { MODULE_COUNTER } from '@/lib/tools/types';
 
@@ -7,12 +8,15 @@ export function ToolPageShell({
   moduleLabel,
   title,
   backHref,
+  paid = false,
   children,
 }: {
   module: ModuleId;
   moduleLabel: string;
   title: string;
   backHref: string;
+  /** Uses a paid AI service. */
+  paid?: boolean;
   children: React.ReactNode;
 }) {
   const counter = MODULE_COUNTER[module];
@@ -21,6 +25,7 @@ export function ToolPageShell({
       <Link className="back-link" href={backHref}>← All {moduleLabel} tools</Link>
       <p className="module-kicker">{counter.name} · focused workspace</p>
       <h1>{title}</h1>
+      {paid && <VisitorNote />}
       {children}
     </main>
   );

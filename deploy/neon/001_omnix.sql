@@ -43,3 +43,9 @@ CREATE TABLE IF NOT EXISTS api_calls (
 CREATE INDEX IF NOT EXISTS jobs_created_at_idx ON jobs (created_at DESC);
 CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs (status);
 CREATE INDEX IF NOT EXISTS assets_job_id_idx ON assets (job_id);
+
+-- What visitors to a public site may have cost so far on each day (UTC).
+CREATE TABLE IF NOT EXISTS visitor_spend (
+  day TEXT PRIMARY KEY,
+  reserved DOUBLE PRECISION NOT NULL
+);

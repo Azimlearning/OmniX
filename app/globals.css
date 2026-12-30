@@ -107,12 +107,16 @@ body {
 .omnix-app input:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *))[type="checkbox"]:checked { background: var(--foreground); box-shadow: inset 0 0 0 3px var(--background); }
 
 .omnix-topbar { min-height: 64px; border-bottom: 1px solid var(--foreground); display: flex; align-items: center; gap: 24px; padding: 8px clamp(16px, 3vw, 40px); background: var(--background); }
-.omnix-brand { color: var(--foreground) !important; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: 22px; letter-spacing: -.5px; text-decoration: none; }
+.omnix-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--foreground) !important; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: 22px; letter-spacing: -.5px; text-decoration: none !important; }
 .omnix-brand:hover { color: var(--foreground) !important; text-decoration: none !important; }
 .omnix-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .omnix-nav a { border: 1px solid var(--foreground); color: var(--foreground) !important; padding: 4px 12px; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: 10px; letter-spacing: 1px; text-decoration: none; text-transform: uppercase; }
 .omnix-nav a:hover, .omnix-nav a[data-active="true"] { background: var(--foreground); color: var(--background) !important; text-decoration: none; }
 .omnix-spend { margin-left: auto; white-space: nowrap; font-family: var(--font-space-mono), monospace; font-size: 13px; color: var(--ink-muted); }
+.visitor-note { border: 1px solid var(--foreground); border-left-width: 8px; padding: 12px 16px; font-size: 14px; background: var(--surface-sunken); }
+.site-foot { margin-top: auto; border-top: 1px solid var(--foreground); padding: 20px clamp(16px, 3vw, 40px) 88px; font-size: 13px; color: var(--ink-muted); }
+.site-foot p { max-width: 80ch; }
+.omnix-signin { font-size: 12px; white-space: nowrap; }
 .omnix-logout { margin-left: 0; min-height: 32px !important; padding: 4px 10px !important; font-size: 10px !important; }
 
 .home-page, .module-page, .dashboard-page { width: min(1440px, 100%); margin: 0 auto; padding: clamp(40px, 5vw, 64px) clamp(16px, 3vw, 40px) 80px; }
@@ -355,7 +359,7 @@ body:has(.opencut) .ob-launcher { display: none; }
 @media (max-width: 767px) {
   .omnix-topbar { gap: 12px; align-items: flex-start; flex-wrap: wrap; }
   .omnix-nav { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
-  .omnix-logout { margin-left: auto; }
+  .omnix-logout, .omnix-signin { margin-left: auto; }
   .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tool-card { min-height: 220px; padding: 16px; }
   .module-page::before { display: none; }

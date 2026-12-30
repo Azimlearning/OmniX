@@ -40,11 +40,12 @@ export function isoTime(value: string): string {
 export interface Shelf {
   madePdf: boolean;
   usedTwoCounters: boolean;
+  usedVideo: boolean;
   /** When the first and latest jobs ran. The browser decides whether those are different days. */
   first: string | null;
   latest: string | null;
   usual: Array<{ title: string; href: string; icon: string; module: string; count: number }>;
-  files: Array<{ jobId: string; name: string; tool: string; at: string }>;
+  files: Array<{ jobId: string; path: string; name: string; tool: string; at: string }>;
 }
 
 /** What the home page remembers: how far someone has got, their most used tools, and latest files. */
@@ -60,6 +61,7 @@ export function buildShelf(jobs: Job[]): Shelf {
   }
   return {
     madePdf: done.some((job) => job.module === 'pdf'),
+    usedVideo: done.some((job) => job.module === 'video'),
     usedTwoCounters: new Set(done.map((job) => job.module)).size > 1,
     first: times[0] ?? null,
     latest: times.at(-1) ?? null,
@@ -67,6 +69,7 @@ export function buildShelf(jobs: Job[]): Shelf {
       .map(([href, { tool, count }]) => ({ title: tool.title, href, icon: tool.icon, module: tool.module, count })),
     files: done.filter((job) => job.output_path).slice(0, 4).map((job) => ({
       jobId: job.id,
+      path: job.output_path!,
       name: job.output_path!.split(/[\\/]/).pop()!,
       tool: toolForJob(job)?.title ?? job.type,
       at: isoTime(job.created_at),

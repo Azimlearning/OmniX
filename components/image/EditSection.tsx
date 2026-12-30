@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { shrinkPhoto } from '@/lib/image/shrink';
 import { ImageOutput, requestImage, type ImageResult } from './imageRequest';
 import { Dropzone } from '@/components/tools/Dropzone';
 
@@ -38,7 +39,7 @@ export function EditSection() {
     setResult(null);
     const text = prompt.trim();
     const formData = new FormData();
-    formData.append('image', file);
+    formData.append('image', await shrinkPhoto(file));
     formData.append('prompt', text);
     const response = await requestImage('/api/image/edit', { method: 'POST', body: formData }, text);
     if ('error' in response) {

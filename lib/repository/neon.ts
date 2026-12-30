@@ -1,4 +1,6 @@
 import { randomUUID } from 'crypto';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { neon } from '@neondatabase/serverless';
 import type { Job, JobSummary } from '@/lib/db/jobs';
 import type { JobRepository } from './types';
@@ -14,8 +16,26 @@ function asJob(row: Row): Job {
   };
 }
 
+// Creates the tables the first time a server uses the database, so connecting one is all it takes.
+let ready: Promise<void> | undefined;
+async function createTables(run: (statement: string) => Promise<unknown>) {
+  const file = readFileSync(join(/* turbopackIgnore: true */ process.cwd(), 'deploy/neon/001_omnix.sql'), 'utf-8');
+  const statements = file.replace(/^--.*$/gm, '').split(';').map((statement) => statement.trim()).filter(Boolean);
+  for (const statement of statements) await run(statement);
+}
+
 export function createNeonJobRepository(connectionString: string): JobRepository {
-  const sql = neon(connectionString);
+  const client = neon(connectionString);
+  const sql = {
+    async query(text: string, params?: unknown[]) {
+      ready ??= createTables((statement) => client.query(statement)).catch((error) => {
+        ready = undefined;
+        throw error;
+      });
+      await ready;
+      return client.query(text, params);
+    },
+  };
   return {
     async create(input) {
       const id = randomUUID();
@@ -62,6 +82,16 @@ export function createNeonJobRepository(connectionString: string): JobRepository
         'INSERT INTO api_calls (id, job_id, provider, function, cost_estimate, success) VALUES ($1, $2, $3, $4, $5, $6)',
         [randomUUID(), call.jobId, call.provider, call.fn, call.costEstimate ?? null, call.success]
       );
+    },
+    async reserveVisitorSpend(day, cost, budget) {
+      if (cost > budget) return false;
+      const rows = await sql.query(
+        `INSERT INTO visitor_spend (day, reserved) VALUES ($1, $2)
+         ON CONFLICT (day) DO UPDATE SET reserved = visitor_spend.reserved + EXCLUDED.reserved
+         WHERE visitor_spend.reserved + EXCLUDED.reserved <= $3 RETURNING day`,
+        [day, cost, budget]
+      );
+      return rows.length > 0;
     },
   };
 }

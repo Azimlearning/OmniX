@@ -7,6 +7,7 @@ export default function TranscodePage() {
       <FileOpSection
         title="Convert to MP4"
         outputHint="Makes a video that plays almost anywhere."
+        jobType="transcode"
         endpoint="/api/video/transcode"
         fileFields={[{ name: 'file', label: 'Video', accept: 'video/*' }]}
         fields={[

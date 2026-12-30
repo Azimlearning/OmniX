@@ -9,16 +9,16 @@ import { generateVideoChain } from '@/config/providers';
 import { ensureVideoDir } from '@/lib/video/workspace';
 import { apiCallLedger } from '@/lib/repository/ledger';
 import { produce } from '@/lib/video/operations';
-import { localOnlyResponse } from '@/lib/video/local-only';
+import { hosted, runInRequest } from '@/lib/video/hosted-job';
+import { visitorAiRefusal } from '@/lib/visitor-budget';
 import { compileSeedancePrompt, type SeedanceShotBrief } from '@/lib/seedance/director';
+
+export const maxDuration = 300;
 
 // AI video generation via fal.ai (text→video, or image→video when imageUrl is supplied). Async: the
 // model runs on fal's queue and can take minutes. imageUrl must be a publicly-fetchable URL (uploading
 // a local image through fal storage is a future enhancement — see P3 plan §4 item 8).
 export async function POST(req: NextRequest) {
-  const unavailable = localOnlyResponse();
-  if (unavailable) return unavailable;
-
   let body: { prompt?: string; imageUrl?: string; seedance?: SeedanceShotBrief };
   try {
     body = await req.json();
@@ -37,6 +37,16 @@ export async function POST(req: NextRequest) {
   const prompt = brief ? compileSeedancePrompt(brief) : body?.prompt;
   if (typeof prompt !== 'string' || !prompt.trim()) {
     return NextResponse.json({ error: 'prompt is required' }, { status: 400 });
+  }
+
+  const refusal = await visitorAiRefusal(0.02);
+  if (refusal) return refusal;
+
+  if (hosted()) {
+    return runInRequest({ module: 'video', type: 'generate' }, async (jobId) => {
+      const result = await runChain(generateVideoChain, { prompt, imageUrl }, { onAttempt: apiCallLedger(jobId, 'video.generate') });
+      return { ...result, name: 'generated-video.mp4' };
+    });
   }
 
   const outDir = await ensureVideoDir();

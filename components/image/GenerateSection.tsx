@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { useViewer } from '@/lib/visitor-client';
 import { ImageOutput, requestImage, type ImageResult } from './imageRequest';
 
 export function GenerateSection() {
+  const viewer = useViewer();
   const [prompt, setPrompt] = useState('');
   const [status, setStatus] = useState('');
   const [result, setResult] = useState<ImageResult | null>(null);
@@ -55,7 +57,7 @@ export function GenerateSection() {
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
       />
-      <label className="flex items-start gap-2 text-sm">
+      {viewer && !viewer.visitor && <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
           className="mt-1"
@@ -69,7 +71,7 @@ export function GenerateSection() {
             Requires <code>RUNPOD_API_KEY</code> + <code>RUNPOD_IMAGE_ENDPOINT_ID</code>.
           </span>
         </span>
-      </label>
+      </label>}
       <button type="button" data-tour="generate-run" onClick={handleSubmit} disabled={isLoading}>
         {isLoading ? 'Generating…' : 'Generate'}
       </button>

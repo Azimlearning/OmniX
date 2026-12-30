@@ -30,3 +30,8 @@ CREATE TABLE IF NOT EXISTS api_calls (
   success INTEGER NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS visitor_spend (
+  day TEXT PRIMARY KEY,
+  reserved REAL NOT NULL
+);

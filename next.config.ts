@@ -2,7 +2,14 @@ import type { NextConfig } from "next";
 import { fileURLToPath } from "url";
 import { dirname } from "path";
 
+const isPublic = process.env.OMNIX_PUBLIC === '1';
+
 const nextConfig: NextConfig = {
+  // What the pages need to know about where they run. Fixed when the app is built (lib/site.ts).
+  env: {
+    NEXT_PUBLIC_OMNIX_PUBLIC: isPublic ? '1' : '',
+    NEXT_PUBLIC_OMNIX_BROWSER_VIDEO: isPublic || process.env.VERCEL === '1' ? '1' : '',
+  },
   // Google Cloud's gRPC stack loads platform-specific modules dynamically. It belongs in the
   // server runtime, not the Turbopack route bundle (used only when Cloud Tasks is enabled).
   //
@@ -11,6 +18,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@google-cloud/tasks', '@napi-rs/canvas', '@tesseract.js-data/eng', 'fontkit', 'pdfjs-dist', 'sharp', 'tesseract.js'],
   // Files those packages open by path at run time, which the build cannot see for itself.
   outputFileTracingIncludes: {
+    '/**': ['deploy/neon/001_omnix.sql'],
     '/api/pdf/**': [
       'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
       'node_modules/pdfjs-dist/{cmaps,standard_fonts,wasm,iccs}/**',

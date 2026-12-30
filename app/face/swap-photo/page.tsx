@@ -3,7 +3,7 @@ import { FaceSwapSection } from '@/components/face/FaceSwapSection';
 
 export default function FaceSwapPhotoPage() {
   return (
-    <ToolPageShell module="face" moduleLabel="Face" title="Face Swap Photo" backHref="/face">
+    <ToolPageShell paid module="face" moduleLabel="Face" title="Face Swap Photo" backHref="/face">
       <FaceSwapSection />
     </ToolPageShell>
   );

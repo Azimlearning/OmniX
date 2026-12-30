@@ -1,3 +1,5 @@
+import { PUBLIC_SITE } from '@/lib/site';
+
 // The tour follows refdocs/plans/2026-12-30-completion-pass.md. No step spends money, uploads a
 // file or asks for the camera.
 
@@ -24,11 +26,15 @@ const ledger = '<g transform="translate(10 -11) scale(.7)"><path d="M46 40h108v1
 
 export const tourSlides = [
   { title: 'Welcome to OmniX', body: ['PDF, video, image and face tools in one place, with one simple way of working: <b>add a file, press the button, download the result</b>.'], picture: cup },
-  { title: 'Most tools are free to run', body: ['PDF tools, video cutting and the layer canvas use your own server, so they cost nothing to use.', 'Tools marked <b>Sent to AI</b> send your file or words to a paid service. Each one shows a price first.'], picture: file },
-  { title: 'You always know the cost', body: ['The Ledger lists every job, its file and an estimate of what it cost.', 'The tour takes about two minutes and spends nothing.'], picture: ledger },
+  { title: 'Most tools are free to run', body: PUBLIC_SITE
+    ? ['PDF tools, video cutting and the layer canvas are free, with no account and no watermark.', 'Tools marked <b>Sent to AI</b> use a paid service, so they are only open when the owner has set money aside for them.']
+    : ['PDF tools, video cutting and the layer canvas use your own server, so they cost nothing to use.', 'Tools marked <b>Sent to AI</b> send your file or words to a paid service. Each one shows a price first.'], picture: file },
+  PUBLIC_SITE
+    ? { title: 'Your files stay yours', body: ['Video, canvas and camera tools work inside your browser. PDF tools send your file to our server, and it is deleted within two days.', 'The tour takes about two minutes and uses none of your files.'], picture: ledger }
+    : { title: 'You always know the cost', body: ['The Ledger lists every job, its file and an estimate of what it cost.', 'The tour takes about two minutes and spends nothing.'], picture: ledger },
 ];
 
-export const tourChapters: TourChapter[] = [
+const chapters: TourChapter[] = [
   {
     id: 'around', title: 'Getting around', summary: 'The four counters', route: '/', steps: [
       { target: 'nav', title: 'The menu', text: 'PDF, Video, Image and Face each have their own page of tools. The small arrows jump straight to a tool.' },
@@ -39,7 +45,7 @@ export const tourChapters: TourChapter[] = [
     id: 'pdf', title: 'PDF counter', summary: 'Find the right tool', route: '/pdf', steps: [
       { target: 'tool-search', title: 'Search', text: 'Type what you want to do, such as shrink, combine or password.' },
       { target: 'tool-filters', title: 'Categories', text: 'Or browse by the kind of job.' },
-      { target: 'tool-card', title: 'Where your file goes', text: 'House pour means the work happens on your own server for free. Sent to AI means it goes to a paid service.' },
+      { target: 'tool-card', title: 'Where your file goes', text: `House pour means the work happens on ${PUBLIC_SITE ? 'our' : 'your own'} server for free. Sent to AI means it goes to a paid service.` },
     ],
   },
   {
@@ -61,20 +67,24 @@ export const tourChapters: TourChapter[] = [
   },
   {
     id: 'image', title: 'Image counter', summary: 'By hand or with AI', route: '/image', steps: [
-      { target: 'tool-card', title: 'Layer canvas', text: 'This one is free and works by hand. The other two ask AI to do it for a few cents.' },
+      { target: 'tool-card', title: 'Layer canvas', text: `This one is free and works by hand. The other two ask AI to do it${PUBLIC_SITE ? '' : ' for a few cents'}.` },
     ],
   },
   {
     id: 'canvas', title: 'Layer canvas', summary: 'Edit a picture for free', route: '/image/canvas', steps: [
       { target: 'canvas-text', title: 'Add some text', text: 'Each picture or line of text is its own layer.', action: 'click' },
       { target: 'canvas-stage', title: 'Move it about', text: 'Drag a layer to move it, or pull its corners to resize and turn it.' },
-      { target: 'canvas-save', title: 'Save', text: 'Saves a PNG to your files, so it shows up on the home page and in the Ledger.' },
+      PUBLIC_SITE
+        ? { target: 'canvas-download', title: 'Download', text: 'Puts the finished picture on your device. Nothing is uploaded.' }
+        : { target: 'canvas-save', title: 'Save', text: 'Saves a PNG to your files, so it shows up on the home page and in the Ledger.' },
     ],
   },
   {
     id: 'generate', title: 'AI pictures', summary: 'Describe it, get it', route: '/image/generate', steps: [
       { target: 'generate-prompt', title: 'Describe the picture', text: 'Say what is in it and how it should look.' },
-      { target: 'generate-run', title: 'This one costs a little', text: 'Pressing Generate uses a paid service, at roughly four cents a picture.' },
+      PUBLIC_SITE
+        ? { target: 'generate-run', title: 'Generate', text: 'This sends your words to a paid AI service. A note at the top of the page says when it is closed to visitors.' }
+        : { target: 'generate-run', title: 'This one costs a little', text: 'Pressing Generate uses a paid service, at roughly four cents a picture.' },
     ],
   },
   {
@@ -89,7 +99,7 @@ export const tourChapters: TourChapter[] = [
   },
   {
     id: 'face-swap', title: 'Face swap', summary: 'Permission comes first', route: '/face/swap-photo', steps: [
-      { target: 'face-consent', title: 'Permission', text: 'A swap only runs after you confirm you may use these pictures. Results carry an AI label unless you turn it off.' },
+      { target: 'face-consent', title: 'Permission', text: 'A swap only runs after you confirm you may use these pictures. ' + (PUBLIC_SITE ? 'Results always carry an AI label.' : 'Results carry an AI label unless you turn it off.') },
     ],
   },
   {
@@ -100,3 +110,6 @@ export const tourChapters: TourChapter[] = [
     ],
   },
 ];
+
+// Visitors have no Ledger: their own browser remembers their files.
+export const tourChapters = PUBLIC_SITE ? chapters.filter((chapter) => chapter.route !== '/dashboard') : chapters;

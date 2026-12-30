@@ -1,4 +1,6 @@
 'use client';
+import { rememberJob } from '@/lib/home/visitor-history';
+import { PUBLIC_SITE } from '@/lib/site';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { Stage, Layer, Rect, Image as KonvaImage, Text as KonvaText, Transformer, Line, Group } from 'react-konva';
 import useImage from 'use-image';
@@ -409,6 +411,7 @@ export default function ManualCanvas() {
   async function handleDownload() {
     const dataUrl = await exportPng();
     if (!dataUrl) return;
+    rememberJob('image', 'save-canvas');
     const link = document.createElement('a');
     link.href = dataUrl;
     link.download = 'omnix-canvas.png';
@@ -450,7 +453,7 @@ export default function ManualCanvas() {
     <section className="tool-panel space-y-3">
       <h2 className="text-lg font-medium">Layers</h2>
       <p className="text-xs text-gray-500">
-        Layers, crop, resize and rotate, filters, an eraser and text. Everything stays in your browser until you save, and no AI is used.
+        Layers, crop, resize and rotate, filters, an eraser and text. {PUBLIC_SITE ? 'Everything stays in your browser' : 'Everything stays in your browser until you save'}, and no AI is used.
       </p>
 
       <div className="flex flex-wrap gap-2 items-center">
@@ -525,7 +528,7 @@ export default function ManualCanvas() {
         >
           {maskMode ? 'Erasing… drag on the image' : 'Eraser (mask)'}
         </button>
-        <button
+        {!PUBLIC_SITE && <button
           type="button"
           className="px-3 py-1 rounded bg-blue-600 text-white text-sm disabled:opacity-50"
           data-tour="canvas-save"
@@ -533,8 +536,8 @@ export default function ManualCanvas() {
           disabled={isSaving}
         >
           {isSaving ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="px-3 py-1 rounded border text-sm bg-white" onClick={handleDownload}>
+        </button>}
+        <button type="button" className="px-3 py-1 rounded border text-sm bg-white" data-tour="canvas-download" onClick={handleDownload}>
           Download PNG
         </button>
       </div>

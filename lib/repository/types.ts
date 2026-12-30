@@ -23,4 +23,6 @@ export interface JobRepository {
   list(limit?: number): Promise<Job[]>;
   summary(): Promise<JobSummary>;
   recordApiCall(call: ApiCallInput): Promise<void>;
+  /** Sets `cost` aside for a day in one step. False, and nothing set aside, when it would pass `budget`. */
+  reserveVisitorSpend(day: string, cost: number, budget: number): Promise<boolean>;
 }

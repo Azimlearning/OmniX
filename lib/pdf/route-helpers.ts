@@ -3,6 +3,7 @@ import { BoasInputError, baseName, zipFiles, type BoasPdfFile } from '@/lib/boas
 import { jobRepository } from '@/lib/repository';
 import { assetStore, assertAssetKey } from '@/lib/storage';
 import { contentTypeFor, safeFileName } from '@/lib/storage/files';
+import { ownedKey } from '@/lib/visitor';
 import { STAGED_PREFIX, stagedFileName } from './staged';
 
 const MAX_BATCH_FILES = 20;
@@ -122,7 +123,7 @@ export async function runPdfJob(
     if (files.length) {
       const output = files.length === 1 && !zipName ? files[0] : { name: zipName ?? `${type}.zip`, data: await zipFiles(files) };
       const name = safeFileName(output.name);
-      outputAssetKey = `pdf/${type}/${job.id}/${name}`;
+      outputAssetKey = await ownedKey(`pdf/${type}/${job.id}/${name}`);
       await assetStore().put({ key: outputAssetKey, data: output.data, contentType: contentTypeFor(name), access: 'private' });
     }
     const done = await jobs.updateStatus(job.id, 'done', { outputAssetKey, provider, costEstimate });

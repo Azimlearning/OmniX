@@ -2,15 +2,19 @@
 
 import { useState } from 'react';
 import { Dropzone } from '@/components/tools/Dropzone';
+import { DownloadLink, jobFileHref } from '@/components/video/DownloadLink';
+import { rememberJob } from '@/lib/home/visitor-history';
+import { shrinkPhoto } from '@/lib/image/shrink';
+import { useViewer } from '@/lib/visitor-client';
 import { readJson, type JobRow } from '@/lib/video/poll-client';
 
 export function FaceSwapSection() {
+  const viewer = useViewer();
   const [sourceFace, setSourceFace] = useState<File | null>(null);
   const [targetImage, setTargetImage] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [watermark, setWatermark] = useState(true);
   const [status, setStatus] = useState('');
-  const [resultBase64, setResultBase64] = useState('');
   const [result, setResult] = useState<JobRow | null>(null);
   const [isRunning, setIsRunning] = useState(false);
 
@@ -26,25 +30,23 @@ export function FaceSwapSection() {
       return;
     }
     setIsRunning(true);
-    setStatus('Swapping…');
-    setResultBase64('');
+    setStatus('Swapping. This can take up to a minute…');
     setResult(null);
     try {
       const formData = new FormData();
-      formData.append('sourceFace', sourceFace);
-      formData.append('targetImage', targetImage);
+      formData.append('sourceFace', await shrinkPhoto(sourceFace));
+      formData.append('targetImage', await shrinkPhoto(targetImage));
       formData.append('consent', 'true');
       formData.append('watermark', String(watermark));
       const res = await fetch('/api/face/swap', { method: 'POST', body: formData });
       const data = await readJson(res);
       if (!res.ok) {
         setStatus(`Failed: ${data.error ?? data.job?.error ?? 'unknown error'}`);
-        setResult(data.job ?? null);
         return;
       }
-      setStatus(`Done (${data.job.provider}).${data.watermarked ? ' Watermarked.' : ''}`);
-      setResultBase64(data.imageBase64);
+      setStatus(`Done.${data.watermarked ? ' The picture carries an AI label.' : ''}`);
       setResult(data.job);
+      rememberJob('face', 'swap', data.job.output_path);
     } catch (err) {
       setStatus(`Network error: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -56,8 +58,8 @@ export function FaceSwapSection() {
     <section className="tool-panel space-y-3">
       <h2 className="text-lg font-medium">Face Swap (photo)</h2>
       <p className="text-xs text-gray-500">
-        Puts the face from one photo onto another. Both photos are sent to fal.ai. Fake pictures of real
-        people can do real harm, so please read the note below first.
+        Puts the face from one photo onto another. Both photos are sent to an AI service (Google,
+        fal.ai or OpenAI). Fake pictures of real people can do real harm, so please read the note below first.
       </p>
 
       <div>
@@ -89,7 +91,7 @@ export function FaceSwapSection() {
         </label>
       </div>
 
-      <label className="flex items-start gap-2 text-sm">
+      {viewer && !viewer.visitor && <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
           className="mt-1"
@@ -99,30 +101,20 @@ export function FaceSwapSection() {
         <span>
           Add a visible &ldquo;AI-GENERATED&rdquo; label to the picture and its file details (recommended).
         </span>
-      </label>
+      </label>}
 
       <button onClick={handleSubmit} disabled={!canSubmit}>
         {isRunning ? 'Swapping…' : 'Swap face'}
       </button>
       {status && <p className="text-sm">{status}</p>}
       {result?.output_path && (
-        <p className="text-xs text-gray-500">
-          Saved to: {result.output_path}
-          {result.provider ? ` · ${result.provider}` : ''}
-          {result.cost_estimate ? ` · est. $${result.cost_estimate.toFixed(4)}` : ''}
-        </p>
-      )}
-      {resultBase64 && (
-        <a className="underline text-sm block" href={`data:image/png;base64,${resultBase64}`} download="face-swap.png">
-          Download result
-        </a>
-      )}
-      {resultBase64 && (
-        <img
-          src={`data:image/png;base64,${resultBase64}`}
-          alt="Face swap result"
-          className="max-w-full border"
-        />
+        <div className="space-y-2">
+          <img src={jobFileHref(result)} alt="Face swap result" className="max-w-full border" />
+          <DownloadLink job={result} />
+          <p className="text-xs text-gray-500">
+            Made by {result.provider}{result.cost_estimate ? `, about $${result.cost_estimate.toFixed(3)}` : ''}
+          </p>
+        </div>
       )}
     </section>
   );

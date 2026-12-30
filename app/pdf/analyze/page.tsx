@@ -3,7 +3,7 @@ import { AnalyzeSection } from '@/components/pdf/AnalyzeSection';
 
 export default function AnalyzePdfPage() {
   return (
-    <ToolPageShell module="pdf" moduleLabel="PDF" title="Ask Claude" backHref="/pdf">
+    <ToolPageShell paid module="pdf" moduleLabel="PDF" title="Ask Claude" backHref="/pdf">
       <AnalyzeSection />
     </ToolPageShell>
   );

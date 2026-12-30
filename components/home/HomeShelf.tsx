@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CafeIcon } from '@/components/icons/CafeIcons';
 import { LocalTime } from '@/components/shell/LocalTime';
-import type { Shelf } from '@/lib/home/shelf';
+import { jobFileHref } from '@/components/video/DownloadLink';
+import { buildShelf, type Shelf } from '@/lib/home/shelf';
+import { visitorHistory } from '@/lib/home/visitor-history';
+import { whoIsHere } from '@/lib/visitor-client';
 import { MODULE_ACCENT, type ModuleId } from '@/lib/tools/types';
 import { hasSeenLedger } from './ledgerVisit';
 
@@ -22,14 +25,21 @@ const dayOf = (at: string) => new Date(at).toDateString();
 
 export function HomeShelf() {
   const [shelf, setShelf] = useState<Shelf | null>(null);
+  const [visitor, setVisitor] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [seenLedger, setSeenLedger] = useState(false);
 
   useEffect(() => {
     let active = true;
-    fetch('/api/home')
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: Shelf | null) => {
+    void whoIsHere()
+      .then(({ visitor }): Promise<Shelf | null> | Shelf => {
+        if (visitor) {
+          setVisitor(true);
+          return buildShelf(visitorHistory());
+        }
+        return fetch('/api/home').then((response) => (response.ok ? response.json() : null));
+      })
+      .then((data) => {
         if (!active || !data) return;
         setHidden(read(HIDDEN));
         setSeenLedger(hasSeenLedger());
@@ -48,7 +58,9 @@ export function HomeShelf() {
   const steps = [
     { done: shelf.madePdf, title: 'Make your first PDF', text: 'Merge two files, or shrink a big one. It takes a few seconds.', href: '/pdf/merge' },
     { done: shelf.usedTwoCounters, title: 'Visit a second counter', text: 'Layer Canvas is free: add text to a photo and save it.', href: '/image/canvas' },
-    { done: seenLedger, title: 'Check the Ledger', text: 'Every job is listed there with its file and what it cost.', href: '/dashboard' },
+    visitor
+      ? { done: shelf.usedVideo, title: 'Cut a clip', text: 'Trim a video without uploading it. The work happens on your computer.', href: '/video/trim' }
+      : { done: seenLedger, title: 'Check the Ledger', text: 'Every job is listed there with its file and what it cost.', href: '/dashboard' },
     { done: cameBack, title: 'Come back tomorrow', text: 'Your most used tools and latest files wait here, so your usual is one click away.', href: null },
   ];
   const left = steps.filter((step) => !step.done).length;
@@ -108,7 +120,7 @@ export function HomeShelf() {
                 <ul className="usual-files">
                   {shelf.files.map((file) => (
                     <li key={file.jobId}>
-                      <a href={`/api/workspace/download?jobId=${file.jobId}`} download>{file.name}</a>
+                      <a href={jobFileHref({ id: file.jobId, output_path: file.path })} download>{file.name}</a>
                       <span>{file.tool} · <LocalTime at={file.at} /></span>
                     </li>
                   ))}

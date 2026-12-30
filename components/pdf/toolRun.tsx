@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { rememberJob } from '@/lib/home/visitor-history';
 import { runPdfTool, type ToolResponse } from '@/lib/pdf/client';
 
 interface RunState {
@@ -24,6 +25,7 @@ export function useToolRun() {
     try {
       const data = await runPdfTool(endpoint, form, (status) => setState({ ...IDLE, status }));
       setState({ status: done, failed: false, outputKey: data.job?.output_path ?? '' });
+      if (data.job?.output_path) rememberJob('pdf', endpoint.split('/').pop()!, data.job.output_path);
       return data;
     } catch (error) {
       setState({ ...IDLE, status: error instanceof Error ? error.message : String(error), failed: true });

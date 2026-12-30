@@ -1,3 +1,5 @@
+import { SERVICE_CHECKS } from '@/lib/providers/service-check';
+import { ServiceCheck } from '@/components/home/ServiceCheck';
 import { LedgerVisit } from '@/components/home/ledgerVisit';
 import { LocalTime } from '@/components/shell/LocalTime';
 import { isoTime, toolForJob } from '@/lib/home/shelf';
@@ -53,6 +55,7 @@ export default async function DashboardPage() {
             </article>
           ))}
         </div>
+        <ServiceCheck services={SERVICE_CHECKS} />
       </section>
 
       <section className="space-y-3" data-tour="ledger-jobs">

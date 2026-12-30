@@ -10,7 +10,7 @@ const job = (over: Partial<Job>): Job => ({
 });
 
 test('a new visitor has nothing ticked', () => {
-  expect(buildShelf([])).toEqual({ madePdf: false, usedTwoCounters: false, first: null, latest: null, usual: [], files: [] });
+  expect(buildShelf([])).toEqual({ madePdf: false, usedTwoCounters: false, usedVideo: false, first: null, latest: null, usual: [], files: [] });
   expect(buildShelf([job({ status: 'failed' }), job({ type: 'form-fields' })]).madePdf).toBe(false);
 });
 
@@ -32,7 +32,7 @@ test('every PDF job type leads back to a tool', () => {
   for (const folder of readdirSync(routes)) {
     const source = readFileSync(join(routes, folder, 'route.ts'), 'utf8');
     // The signing route also has a certificate type, which is not a job.
-    const names = [...source.matchAll(/type: '([a-z-]+)', (?:convert|outputName|accepts)|type: '([a-z-]+)',\n|runPdfJob\('([a-z-]+)'/g)];
+    const names = [...source.matchAll(/type: '([a-z-]+)', (?:convert|outputName|accepts)|type: '([a-z-]+)',\r?\n|runPdfJob\('([a-z-]+)'/g)];
     const name = names[0]?.slice(1).find(Boolean);
     if (!name || name === 'form-fields' || name === 'read-metadata') continue;
     checked++;

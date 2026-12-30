@@ -3,7 +3,7 @@ import { GenerateSection } from '@/components/video/GenerateSection';
 
 export default function GenerateVideoPage() {
   return (
-    <ToolPageShell module="video" moduleLabel="Video" title="Generate Video" backHref="/video">
+    <ToolPageShell paid module="video" moduleLabel="Video" title="Generate Video" backHref="/video">
       <GenerateSection />
     </ToolPageShell>
   );

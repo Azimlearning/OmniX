@@ -6,6 +6,7 @@ export default function TrimClipPage() {
     <ToolPageShell module="video" moduleLabel="Video" title="Trim Clip" backHref="/video">
       <FileOpSection
         title="Trim"
+        jobType="trim"
         endpoint="/api/video/trim"
         fileFields={[{ name: 'file', label: 'Video', accept: 'video/*' }]}
         fields={[

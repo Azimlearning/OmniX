@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { pollJob, readJson, type JobRow } from '@/lib/video/poll-client';
+import { VIDEO_IN_BROWSER } from '@/lib/site';
 import { DownloadLink } from '@/components/video/DownloadLink';
 import { Dropzone } from '@/components/tools/Dropzone';
 
@@ -45,6 +46,13 @@ export function FaceSwapVideoSection() {
     } finally { setIsRunning(false); }
   }
 
+  if (VIDEO_IN_BROWSER) {
+    return <section className="tool-panel space-y-3">
+      <h2 className="text-lg font-medium">Face Swap (video)</h2>
+      <p>This one only works in a copy of OmniX on your own computer. Every swapped video must carry an AI label, and the tool that adds it does not run on this website.</p>
+    </section>;
+  }
+
   return <section className="tool-panel space-y-3">
     <h2 className="text-lg font-medium">Face Swap (video)</h2>
     <p className="text-xs text-gray-500">Replace a person in a video using a reference face. This is a long-running cloud/GPU job; the original audio is kept where the provider supports it.</p>
@@ -66,7 +74,7 @@ export function FaceSwapVideoSection() {
     <button disabled={!sourceFace || !targetVideo || !consent || isRunning} onClick={handleSubmit}>{isRunning ? 'Processing…' : 'Swap video face'}</button>
     {progress !== null && isRunning && <p className="text-sm">Progress: {Math.round(progress)}%</p>}
     {status && <p className="text-sm">{status}</p>}
-    {result?.status === 'done' && <DownloadLink jobId={result.id} />}
+    {result?.status === 'done' && <DownloadLink job={result} />}
     {result?.output_path && <p className="text-xs text-gray-500">Saved to: {result.output_path}{result.cost_estimate != null ? ` · est. $${result.cost_estimate.toFixed(4)}` : ''}</p>}
   </section>;
 }

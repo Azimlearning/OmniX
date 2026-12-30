@@ -28,5 +28,13 @@ export function createLocalJobRepository(db: SqliteDatabase): JobRepository {
     async recordApiCall(call) {
       recordApiCall(db, call);
     },
+    async reserveVisitorSpend(day, cost, budget) {
+      if (cost > budget) return false;
+      const { changes } = db.prepare(
+        `INSERT INTO visitor_spend (day, reserved) VALUES (?, ?)
+         ON CONFLICT(day) DO UPDATE SET reserved = reserved + excluded.reserved WHERE reserved + excluded.reserved <= ?`
+      ).run(day, cost, budget) as { changes: number };
+      return changes > 0;
+    },
   };
 }

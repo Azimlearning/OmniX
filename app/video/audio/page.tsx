@@ -6,6 +6,7 @@ export default function ExtractAudioPage() {
     <ToolPageShell module="video" moduleLabel="Video" title="Extract Audio" backHref="/video">
       <FileOpSection
         title="Extract audio"
+        jobType="extract-audio"
         endpoint="/api/video/extract-audio"
         fileFields={[{ name: 'file', label: 'Video', accept: 'video/*' }]}
       />

@@ -1,6 +1,8 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
+import Link from 'next/link';
+import { PUBLIC_SITE } from '@/lib/site';
 import { safeNextPath } from '@/lib/auth/owner';
 
 export default function LoginPage() {
@@ -29,9 +31,10 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <section className="login-card">
-        <p className="module-kicker">Private workspace · four counters</p>
+        <p className="module-kicker">{PUBLIC_SITE ? 'Owner only' : 'Private workspace · four counters'}</p>
         <h1>Welcome to OmniX</h1>
-        <p className="mt-4 text-sm">Enter your owner password to open the house.</p>
+        <p className="mt-4 text-sm">{PUBLIC_SITE ? 'This is for the owner of this site. You do not need a password to use the tools.' : 'Enter your owner password to open the house.'}</p>
+        {PUBLIC_SITE && <p className="mt-2 text-sm"><Link href="/">Go to the tools</Link></p>}
         <form className="space-y-4" onSubmit={submit}>
           <label className="block text-sm font-medium" htmlFor="owner-password">Owner password</label>
           <input id="owner-password" type="password" autoFocus autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
