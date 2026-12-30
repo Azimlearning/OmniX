@@ -1,13 +1,12 @@
 import { fal } from '@fal-ai/client';
 import type { ProviderResult } from './types';
+import { SWAP_PROMPT } from '@/lib/face/swap-prompt';
 import { downloadBytes, falCall, requireKey, withTimeout } from './guard';
 
-// fal.ai face swap (P4 Stage B, ADR-019). WARNING: as of December 2026 fal no longer lists
-// fal-ai/face-swap (its model page redirects to the home page and the public model API returns "not
-// found"), and the request shape below was never confirmed live. A failed call reports this through
-// falCall. Replacing the model is a product decision.
-const COST_PER_SWAP = 0.02; // flat heads-up estimate (not billing) — fal's face-swap pricing wasn't confirmable either; same posture as other estimates.
-const MODEL = 'fal-ai/face-swap';
+// fal removed its dedicated photo face swap models in 2026 (ADR-039), so this uses a general photo
+// editor that takes several photos. Schema: fal.ai/models/bytedance/seedream/v5.5/edit/api.
+const MODEL = 'bytedance/seedream/v5.5/edit';
+const COST_PER_IMAGE = 0.03; // Listed price for one image. A heads-up estimate, not billing.
 
 // Minimal structural shape of what we use from the fal client, so tests can inject a fake.
 type FalClient = {
@@ -16,32 +15,23 @@ type FalClient = {
 };
 
 export interface SwapFaceInput {
-  sourceFaceImage: { data: string; mimeType: string }; // base64 — the face to swap FROM
-  targetImage: { data: string; mimeType: string }; // base64 — the image to swap the face INTO
+  sourceFaceImage: { data: string; mimeType: string }; // base64: the face to use
+  targetImage: { data: string; mimeType: string }; // base64: the photo to put it into
 }
 
 export function createFalSwapFace(client: FalClient, fetchFn: typeof fetch = fetch) {
   return async function swapFace(input: SwapFaceInput): Promise<ProviderResult<Buffer>> {
-    const [swapImageUrl, baseImageUrl] = await Promise.all([
-      client.upload(Buffer.from(input.sourceFaceImage.data, 'base64'), input.sourceFaceImage.mimeType),
-      client.upload(Buffer.from(input.targetImage.data, 'base64'), input.targetImage.mimeType),
-    ]);
-
+    // The order matters: the prompt calls them the first and second image.
+    const imageUrls = await Promise.all(
+      [input.targetImage, input.sourceFaceImage].map((image) => client.upload(Buffer.from(image.data, 'base64'), image.mimeType))
+    );
     const result = await falCall(MODEL, () =>
-      client.subscribe(MODEL, { input: { base_image_url: baseImageUrl, swap_image_url: swapImageUrl } })
+      client.subscribe(MODEL, { input: { prompt: SWAP_PROMPT, image_urls: imageUrls, num_images: 1, output_format: 'png' } })
     );
 
-    const url: string | undefined = result?.data?.image?.url ?? result?.image?.url;
-    if (!url) {
-      throw new Error('fal face-swap response contained no image URL');
-    }
-    const data = await downloadBytes(fetchFn, url, 'fal face-swap result');
-
-    return {
-      data,
-      provider: 'fal-faceswap',
-      costEstimate: COST_PER_SWAP,
-    };
+    const url: string | undefined = result?.data?.images?.[0]?.url;
+    if (!url) throw new Error('fal face swap response contained no image URL');
+    return { data: await downloadBytes(fetchFn, url, 'fal face swap result'), provider: 'fal-seedream-edit', costEstimate: COST_PER_IMAGE };
   };
 }
 

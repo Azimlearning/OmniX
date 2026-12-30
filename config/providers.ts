@@ -1,4 +1,5 @@
-import type { ProviderChainEntry } from '@/lib/providers/types';
+import { SWAP_PROMPT } from '@/lib/face/swap-prompt';
+import type { ProviderChainEntry, ProviderResult } from '@/lib/providers/types';
 import { anthropicAnalyzeDocument } from '@/lib/providers/anthropic';
 import { geminiGenerateImage, type GenerateImageInput } from '@/lib/providers/gemini';
 import { openaiGenerateImage } from '@/lib/providers/openai-image';
@@ -45,14 +46,16 @@ export const generateVideoChain: ProviderChainEntry<GenerateVideoInput, Buffer>[
   // TODO acquire: Higgsfield (premium), then Cloud-GPU Wan (P3.5).
 ];
 
-// P4 Stage B (ADR-019). fal-ai/face-swap's exact schema is ASSUMED/unverified (see fal-faceswap.ts) —
-// the PRD's originally-cited fallback (easel-ai/advanced-face-swap) is now confirmed deprecated. The
-// route (app/api/face/swap) enforces the consent + watermark safety boundary BEFORE this chain ever
-// runs (ADR-007/D-10/D-15/D-16) — that gate lives in the route, not here, since it's a refusal
-// decision, not a provider concern. Cloud-GPU FaceFusion (the P3.5 `gpu` lane) is Stage C, deferred.
+// Photo face swap (ADR-039). No service we use still sells a dedicated photo swap, so general photo
+// editors do it from two photos and one fixed instruction. The route enforces consent and the AI label
+// before and after this chain (ADR-007), whichever entry answers.
+const editorSwap = (edit: (input: GenerateImageInput) => Promise<ProviderResult<Buffer>>) => ({ sourceFaceImage, targetImage }: SwapFaceInput) =>
+  edit({ prompt: SWAP_PROMPT, sourceImage: targetImage, extraImages: [sourceFaceImage] });
+
 export const swapFaceChain: ProviderChainEntry<SwapFaceInput, Buffer>[] = [
-  { name: 'fal-faceswap', kind: 'managed', run: falSwapFace },
-  // TODO (P4 Stage C): Cloud-GPU FaceFusion (RunPod) as the unrestricted/longer-job fallback.
+  { name: 'gemini-3.1-flash-lite-image', kind: 'managed', run: editorSwap(geminiGenerateImage) },
+  { name: 'fal-seedream-edit', kind: 'managed', run: falSwapFace },
+  { name: 'openai-gpt-image-2.5-flare', kind: 'managed', run: editorSwap(openaiGenerateImage) },
 ];
 
 // P4 Stage C. The managed PixVerse route is first; the separate RunPod FaceFusion worker is the

@@ -57,11 +57,13 @@ describe('applyWatermark', () => {
     expect(exifText).toContain('AI-GENERATED');
   });
 
-  test('accepts custom watermark text', async () => {
-    const input = await solidPng(64, 64, { r: 1, g: 2, b: 3 });
-    const out = await applyWatermark(input, { text: 'CUSTOM TAG' });
-    const meta = await sharp(out).metadata();
-    const exifText = meta.exif!.toString('latin1');
-    expect(exifText).toContain('CUSTOM TAG');
+  test('the label fits narrow pictures and follows the camera rotation', async () => {
+    const tall = await sharp({ create: { width: 300, height: 90, channels: 3, background: '#808080' } }).jpeg().withMetadata({ orientation: 6 }).toBuffer();
+    const { data, info } = await sharp(await applyWatermark(tall)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([90, 300]);
+    const changed: number[] = [];
+    for (let i = 0; i < data.length; i += 3) if (Math.abs(data[i] - 128) > 60) changed.push(((i / 3) % 90));
+    expect(Math.min(...changed)).toBeGreaterThan(0);
+    expect(Math.max(...changed)).toBeLessThan(89);
   });
 });

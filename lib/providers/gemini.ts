@@ -15,12 +15,14 @@ export interface GenerateImageInput {
   prompt: string;
   // base64-encoded source image + its mime type, for edit/inpaint requests. Omit for pure text-to-image.
   sourceImage?: { data: string; mimeType: string };
+  // More photos for the same edit, in the order the prompt names them after the first.
+  extraImages?: { data: string; mimeType: string }[];
 }
 
 export function createGeminiGenerateImage(client: GenerateContentClient) {
   return async function generateImage(input: GenerateImageInput): Promise<ProviderResult<Buffer>> {
     const contents = input.sourceImage
-      ? [{ inlineData: input.sourceImage }, input.prompt]
+      ? [...[input.sourceImage, ...(input.extraImages ?? [])].map((inlineData) => ({ inlineData })), input.prompt]
       : input.prompt;
 
     const response = await client.models.generateContent({ model: MODEL, contents });

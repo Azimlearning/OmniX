@@ -34,6 +34,16 @@ describe('createOpenAIGenerateImage', () => {
     expect(editCalled).toBe(true);
   });
 
+  test('sends every photo in order for an edit of several', async () => {
+    let image: any;
+    const generate = createOpenAIGenerateImage({
+      images: { generate: async () => ({}), edit: async (args: any) => ((image = args.image), { data: [{ b64_json: 'YWJj' }] }) },
+    });
+    const photo = (text: string) => ({ data: Buffer.from(text).toString('base64'), mimeType: 'image/jpeg' });
+    await generate({ prompt: 'swap', sourceImage: photo('first'), extraImages: [photo('second')] });
+    expect(await Promise.all(image.map((file: File) => file.text()))).toEqual(['first', 'second']);
+  });
+
   test('throws when the response has no image data', async () => {
     const fakeClient = {
       images: { generate: async () => ({ data: [] }), edit: async () => ({ data: [] }) },

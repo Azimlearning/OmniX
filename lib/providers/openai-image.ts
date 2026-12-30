@@ -26,19 +26,23 @@ type ImagesClient = {
 export interface GenerateImageInput {
   prompt: string;
   sourceImage?: { data: string; mimeType: string };
+  extraImages?: { data: string; mimeType: string }[];
 }
 
 export function createOpenAIGenerateImage(client: ImagesClient) {
   return async function generateImage(input: GenerateImageInput): Promise<ProviderResult<Buffer>> {
     // GPT image models take no response_format; they always return b64_json.
     const source = input.sourceImage;
+    const files = source
+      ? [source, ...(input.extraImages ?? [])].map(
+          (image, index) => new File([Buffer.from(image.data, 'base64')], `image-${index + 1}.${image.mimeType.split('/')[1]}`, { type: image.mimeType })
+        )
+      : [];
     const response = source
       ? await client.images.edit({
           model: MODEL,
           prompt: input.prompt,
-          image: new File([Buffer.from(source.data, 'base64')], `source.${source.mimeType.split('/')[1]}`, {
-            type: source.mimeType,
-          }),
+          image: files.length === 1 ? files[0] : files,
           quality: 'low',
         })
       : await client.images.generate({

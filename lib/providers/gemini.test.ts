@@ -35,6 +35,16 @@ describe('createGeminiGenerateImage', () => {
     expect(capturedContents[1]).toBe('make it blue');
   });
 
+  test('sends every photo in order, with the instruction last', async () => {
+    let contents: any;
+    const generate = createGeminiGenerateImage({
+      models: { generateContent: async (args: any) => ((contents = args.contents), { candidates: [{ content: { parts: [{ inlineData: { data: 'YWJj' } }] } }] }) },
+    });
+    const photo = (data: string) => ({ data, mimeType: 'image/jpeg' });
+    await generate({ prompt: 'swap', sourceImage: photo('Zmlyc3Q='), extraImages: [photo('c2Vjb25k')] });
+    expect(contents).toEqual([{ inlineData: photo('Zmlyc3Q=') }, { inlineData: photo('c2Vjb25k') }, 'swap']);
+  });
+
   test('throws when the response has no image part', async () => {
     const fakeClient = {
       models: { generateContent: async () => ({ candidates: [{ content: { parts: [{ text: 'sorry, no.' }] } }] }) },
