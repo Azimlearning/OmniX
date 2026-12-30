@@ -89,7 +89,7 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 
 	if (error) {
 		return (
-			<div className="bg-background flex h-screen w-screen items-center justify-center">
+			<div className="bg-background flex h-[calc(100dvh-64px)] w-full items-center justify-center">
 				<div className="flex flex-col items-center gap-4">
 					<p className="text-destructive text-sm">{error}</p>
 				</div>
@@ -99,7 +99,7 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 
 	if (isLoading) {
 		return (
-			<div className="bg-background flex h-screen w-screen items-center justify-center">
+			<div className="bg-background flex h-[calc(100dvh-64px)] w-full items-center justify-center">
 				<div className="flex flex-col items-center gap-4">
 					<Loader2 className="text-muted-foreground size-8 animate-spin" />
 					<p className="text-muted-foreground text-sm">Loading project...</p>
@@ -110,7 +110,7 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 
 	if (!activeProject) {
 		return (
-			<div className="bg-background flex h-screen w-screen items-center justify-center">
+			<div className="bg-background flex h-[calc(100dvh-64px)] w-full items-center justify-center">
 				<div className="flex flex-col items-center gap-4">
 					<Loader2 className="text-muted-foreground size-8 animate-spin" />
 					<p className="text-muted-foreground text-sm">Exiting project...</p>

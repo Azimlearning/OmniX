@@ -1,0 +1,82 @@
+/*
+  Colours and sizes for the embedded OpenCut editor. The editor was written against its own
+  stylesheet, so every name it uses is defined here in OmniX Cafe terms (Design/omnix-cafe/).
+  The values sit on <body> because its menus and dialogs open there, outside the page.
+*/
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --breakpoint-xs: 30rem;
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-hover: var(--popover-hover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-border: var(--secondary-border);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-constructive: var(--constructive);
+  --color-constructive-foreground: var(--constructive-foreground);
+  --color-caution: var(--caution);
+  --color-caution-foreground: var(--caution-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  body:has(.opencut) {
+    --card: var(--background);
+    --card-foreground: var(--foreground);
+    --popover: #fafbf6;
+    --popover-hover: var(--surface-sunken);
+    --popover-foreground: var(--foreground);
+    --primary: var(--video-deep);
+    --primary-foreground: #fafbf6;
+    --secondary: #f3e2d8;
+    --secondary-border: #e3c4b3;
+    --secondary-foreground: var(--video-deep);
+    --muted: #d9dccb;
+    --muted-foreground: #5c6356;
+    --accent: var(--surface-sunken);
+    --accent-foreground: var(--foreground);
+    --destructive: var(--error);
+    --destructive-foreground: #fafbf6;
+    --constructive: #3f7a2a;
+    --constructive-foreground: #fafbf6;
+    --caution: var(--crema);
+    --caution-foreground: var(--foreground);
+    --border: var(--border-muted);
+    --input: #fafbf6;
+    --ring: var(--foreground);
+
+    --text-xs: 0.75rem;
+    --text-sm: 0.82rem;
+    --text-base: 0.92rem;
+    --radius-sm: 0;
+    --radius-md: 0;
+    --radius-lg: 0;
+    --radius-xl: 0;
+    overscroll-behavior-x: contain;
+  }
+  body:has(.opencut) :where(*, ::before, ::after) { border-color: var(--border); }
+  body:has(.opencut) :where(button, [role="button"], label[for], select) { cursor: pointer; }
+}
+
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}

@@ -6,7 +6,6 @@ import { TabBar } from "./tabbar";
 import { Captions } from "@opencut/subtitles/components/assets-view";
 import { MediaView } from "./views/assets";
 import { SettingsView } from "./views/settings";
-import { SoundsView } from "@opencut/sounds/components/assets-view";
 import { StickersView } from "@opencut/stickers/components/assets-view";
 import { TextView } from "@opencut/text/components/assets-view";
 import { EffectsView } from "@opencut/effects/components/assets-view";
@@ -16,21 +15,10 @@ export function AssetsPanel() {
 
 	const viewMap: Record<Tab, React.ReactNode> = {
 		media: <MediaView />,
-		sounds: <SoundsView />,
 		text: <TextView />,
 		stickers: <StickersView />,
 		effects: <EffectsView />,
-		transitions: (
-			<div className="text-muted-foreground p-4">
-				Transitions view coming soon...
-			</div>
-		),
 		captions: <Captions />,
-		adjustment: (
-			<div className="text-muted-foreground p-4">
-				Adjustment view coming soon...
-			</div>
-		),
 		settings: <SettingsView />,
 	};
 

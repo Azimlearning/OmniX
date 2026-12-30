@@ -12,7 +12,6 @@ import { RenameProjectDialog } from "@opencut/project/components/rename-project-
 import { DeleteProjectDialog } from "@opencut/project/components/delete-project-dialog";
 import { useRouter } from "next/navigation";
 import { ExportButton } from "./export-button";
-import { ThemeToggle } from "../theme-toggle";
 import { toast } from "sonner";
 import { useEditor } from "@opencut/editor/use-editor";
 import { CommandIcon, Logout05Icon, Menu01Icon } from "@hugeicons/core-free-icons";
@@ -29,7 +28,6 @@ export function EditorHeader() {
 			</div>
 			<nav className="flex items-center gap-2">
 				<ExportButton />
-				<ThemeToggle />
 			</nav>
 		</header>
 	);

@@ -13,7 +13,7 @@ import { Label } from "@opencut/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@opencut/components/ui/radio-group";
 import { Progress } from "@opencut/components/ui/progress";
 import { Checkbox } from "@opencut/components/ui/checkbox";
-import { cn } from "@opencut/utils/ui";
+import { DownloadLink } from "@/components/video/DownloadLink";
 import {
 	getExportMimeType,
 	getExportFileExtension,
@@ -63,29 +63,10 @@ export function ExportButton() {
 			onOpenChange={(open) => handlePopoverOpenChange({ open })}
 		>
 			<PopoverTrigger asChild>
-				<button
-					type="button"
-					className={cn(
-						"flex items-center gap-1.5 rounded-md bg-[#38BDF8] px-[0.12rem] py-[0.12rem] text-white",
-						hasProject ? "cursor-pointer" : "cursor-not-allowed opacity-50",
-					)}
-					onClick={hasProject ? () => setIsExportPopoverOpen(true) : undefined}
-					disabled={!hasProject}
-					onKeyDown={(event) => {
-						if (hasProject && (event.key === "Enter" || event.key === " ")) {
-							event.preventDefault();
-							setIsExportPopoverOpen(true);
-						}
-					}}
-				>
-					<div className="relative flex items-center gap-1.5 rounded-[0.6rem] bg-linear-270 from-[#2567EC] to-[#37B6F7] px-4 py-1 shadow-[0_1px_3px_0px_rgba(0,0,0,0.65)]">
-						<HugeiconsIcon icon={TransitionTopIcon} className="z-50 size-3.5" />
-						<span className="z-50 text-[0.875rem]">Export</span>
-						<div className="absolute top-0 left-0 z-10 flex size-full items-center justify-center rounded-[0.6rem] bg-linear-to-t from-white/0 to-white/50">
-							<div className="absolute top-[0.08rem] z-50 h-[calc(100%-2px)] w-[calc(100%-2px)] rounded-[0.6rem] bg-linear-270 from-[#2567EC] to-[#37B6F7]"></div>
-						</div>
-					</div>
-				</button>
+				<Button size="sm" disabled={!hasProject}>
+					<HugeiconsIcon icon={TransitionTopIcon} />
+					Export
+				</Button>
 			</PopoverTrigger>
 			{hasProject && <ExportPopover onOpenChange={setIsExportPopoverOpen} />}
 		</Popover>
@@ -110,11 +91,11 @@ function ExportPopover({
 	const [shouldIncludeAudio, setShouldIncludeAudio] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.includeAudio ?? true,
 	);
-	const [savedPath, setSavedPath] = useState<string | null>(null);
+	const [savedJobId, setSavedJobId] = useState<string | null>(null);
 
 	const handleExport = async () => {
 		if (!activeProject) return;
-		setSavedPath(null);
+		setSavedJobId(null);
 
 		const result = await editor.project.export({
 			options: {
@@ -144,7 +125,7 @@ function ExportPopover({
 				if (!res.ok || data.job?.status !== "done") {
 					throw new Error(data.job?.error ?? data.error ?? "Save to workspace failed");
 				}
-				setSavedPath(data.job.output_path as string);
+				setSavedJobId(data.job.id as string);
 			} catch {
 				// Bridge unreachable/failed — don't strand a render the WASM exporter already finished.
 				downloadBuffer({
@@ -271,9 +252,9 @@ function ExportPopover({
 								</div>
 
 								<div className="p-3 pt-0 space-y-2">
-									{savedPath && (
-										<p className="text-muted-foreground text-xs break-all">
-											Saved to: {savedPath}
+									{savedJobId && (
+										<p className="text-sm" role="status">
+											Saved to your workspace. <DownloadLink jobId={savedJobId} />
 										</p>
 									)}
 									<Button onClick={handleExport} className="w-full gap-2">

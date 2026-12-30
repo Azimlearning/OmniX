@@ -140,6 +140,7 @@ function ProjectsHeader() {
 
 	return (
 		<header className="sticky top-0 z-20 px-8 bg-background flex flex-col gap-2">
+			<h1 className="sr-only">Video projects</h1>
 			<div className="flex items-center justify-between h-16 pt-2">
 				<div className="flex items-center gap-5">
 					<Breadcrumb>
@@ -224,7 +225,7 @@ function ProjectsToolbar({ projectIds }: { projectIds: string[] }) {
 	};
 
 	return (
-		<div className="sticky top-16 z-10 flex items-center justify-between px-6 h-14 pt-2 bg-background">
+		<div className="sticky top-16 z-10 flex items-center justify-between px-3 sm:px-6 h-14 pt-2 bg-background">
 			<div className="flex items-center gap-2">
 				<Label
 					className="flex items-center gap-3 cursor-pointer px-2"
@@ -261,13 +262,6 @@ function ProjectsToolbar({ projectIds }: { projectIds: string[] }) {
 							sortOrder: sortOrder === "asc" ? "desc" : "asc",
 						})
 					}
-					onKeyDown={(event) => {
-						if (event.key === "Enter" || event.key === " ") {
-							setSortOrder({
-								sortOrder: sortOrder === "asc" ? "desc" : "asc",
-							});
-						}
-					}}
 					aria-label={`Sort ${sortOrder === "asc" ? "ascending" : "descending"}`}
 				>
 					<HugeiconsIcon

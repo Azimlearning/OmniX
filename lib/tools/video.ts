@@ -4,7 +4,7 @@ import type { GalleryTool } from './types';
 // deliberately distinct from the Matcha Bar's matcha-product vocabulary. See
 // Design/omnix-cafe/01-identity.md. icon keys resolve through components/icons/CafeIcons.tsx.
 export const VIDEO_TOOLS: GalleryTool[] = [
-  { id: 'editor', href: '/video/editor', icon: 'press-floor', title: 'Timeline Editor', productName: 'The Press Floor', description: 'Open the multi-track timeline for clips, layers, text, and transitions.', category: 'Editor' },
+  { id: 'editor', href: '/video/editor', icon: 'press-floor', title: 'Timeline Editor', productName: 'The Press Floor', description: 'A timeline with tracks for clips, text, stickers and effects.', category: 'Editor' },
   { id: 'trim', icon: 'scissors', title: 'Trim Clip', productName: 'Clean Cut', description: 'Cut a video to a selected start and duration.', category: 'Edit' },
   { id: 'transcode', icon: 'repress', title: 'Convert to MP4', productName: 'Re-Press', description: 'Turn any video into an MP4 that plays almost anywhere.', category: 'Edit' },
   { id: 'audio', icon: 'steam', title: 'Extract Audio', productName: 'Steam Off', description: 'Save the sound of a video as an MP3.', category: 'Edit' },

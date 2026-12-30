@@ -49,7 +49,7 @@ export default function Editor() {
 		<TooltipProvider>
 			<MobileGate>
 				<EditorProvider projectId={projectId}>
-					<div className="bg-background flex h-screen w-screen flex-col overflow-hidden">
+					<div className="bg-background flex h-[calc(100dvh-64px)] w-full flex-col overflow-hidden">
 						<DegradedRendererBanner />
 						<EditorHeader />
 						<div className="min-h-0 min-w-0 flex-1">

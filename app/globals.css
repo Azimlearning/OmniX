@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../components/video/opencut/theme.css";
 
 /*
   OmniX Cafe design system — see Design/omnix-cafe/ for the full spec.
@@ -54,12 +55,16 @@ body {
   line-height: 1.6;
 }
 
-button, input, textarea, select { font: inherit; }
+/*
+  House style for links, buttons and fields. The embedded video editor brings its own controls
+  (components/video/opencut/theme.css), so on its pages these rules only reach the top bar and the tour.
+  The :where() keeps that exception from adding any weight to the selectors.
+*/
 
-.omnix-app a { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; }
-.omnix-app a:hover { text-decoration-thickness: 2px; }
+.omnix-app a:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)) { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; }
+.omnix-app a:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)):hover { text-decoration-thickness: 2px; }
 
-.omnix-app button {
+.omnix-app button:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)) {
   min-height: 44px;
   border: 1px solid var(--foreground) !important;
   border-radius: 0 !important;
@@ -80,11 +85,11 @@ button, input, textarea, select { font: inherit; }
    the module rail, that a module color is allowed to appear. */
 .module-page button { color: var(--module-color) !important; }
 
-.omnix-app button:hover:not(:disabled) { background: var(--background) !important; color: var(--foreground) !important; text-decoration: none; }
-.omnix-app button:focus-visible, .omnix-app input:focus-visible, .omnix-app textarea:focus-visible, .omnix-app select:focus-visible, .omnix-app a:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
-.omnix-app button:disabled { background: var(--surface-sunken) !important; border-color: var(--border-muted) !important; color: var(--ink-muted) !important; cursor: not-allowed; opacity: 1 !important; }
+.omnix-app button:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)):hover:not(:disabled) { background: var(--background) !important; color: var(--foreground) !important; text-decoration: none; }
+.omnix-app button:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)):focus-visible, .omnix-app input:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)):focus-visible, .omnix-app textarea:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)):focus-visible, .omnix-app select:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)):focus-visible, .omnix-app a:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)):focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.omnix-app button:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)):disabled { background: var(--surface-sunken) !important; border-color: var(--border-muted) !important; color: var(--ink-muted) !important; cursor: not-allowed; opacity: 1 !important; }
 
-.omnix-app input:not([type="checkbox"]):not([type="radio"]), .omnix-app textarea, .omnix-app select {
+.omnix-app input:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)):not([type="checkbox"]):not([type="radio"]), .omnix-app textarea:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)), .omnix-app select:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *)) {
   width: 100%;
   border: 1px solid var(--foreground) !important;
   border-radius: 0 !important;
@@ -96,9 +101,10 @@ button, input, textarea, select { font: inherit; }
   box-shadow: none !important;
 }
 
-.omnix-app input[type="file"] { background: var(--background) !important; padding: 8px !important; }
-.omnix-app input[type="checkbox"] { appearance: none; width: 20px; height: 20px; flex: 0 0 20px; margin: 0; border: 1px solid var(--foreground); border-radius: 0; background: var(--background); }
-.omnix-app input[type="checkbox"]:checked { background: var(--foreground); box-shadow: inset 0 0 0 3px var(--background); }
+.omnix-app input:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *))[type="color"] { width: 44px !important; height: 32px; padding: 3px !important; cursor: pointer; }
+.omnix-app input:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *))[type="file"] { background: var(--background) !important; padding: 8px !important; }
+.omnix-app input:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *))[type="checkbox"] { appearance: none; width: 20px; height: 20px; flex: 0 0 20px; margin: 0; border: 1px solid var(--foreground); border-radius: 0; background: var(--background); }
+.omnix-app input:where(:not(body:has(.opencut) > :not(.omnix-topbar, [class^="ob-"]) *))[type="checkbox"]:checked { background: var(--foreground); box-shadow: inset 0 0 0 3px var(--background); }
 
 .omnix-topbar { min-height: 64px; border-bottom: 1px solid var(--foreground); display: flex; align-items: center; gap: 24px; padding: 8px clamp(16px, 3vw, 40px); background: var(--background); }
 .omnix-brand { color: var(--foreground) !important; font-family: var(--font-archivo-black), Impact, sans-serif; font-size: 22px; letter-spacing: -.5px; text-decoration: none; }
@@ -234,6 +240,8 @@ html:root { --ob-primary: var(--foreground); --ob-accent: var(--pdf); --ob-panel
 /* The site styles every button as a main action. Inside the tour only the next step is one. */
 .omnix-app .ob-btn:not(.pri), .omnix-app .ob-skip, .omnix-app .ob-item, .omnix-app .ob-link, .omnix-app .ob-x { background: transparent !important; color: var(--foreground) !important; }
 .omnix-app .ob-skip, .omnix-app .ob-item, .omnix-app .ob-link, .omnix-app .ob-x { min-height: 32px; border: 0 !important; padding: 6px; font-family: var(--font-work-sans), Arial, sans-serif !important; font-size: 14px !important; letter-spacing: 0 !important; text-transform: none !important; }
+/* The button to reopen the tour would sit on top of the editor's timeline. */
+body:has(.opencut) .ob-launcher { display: none; }
 .omnix-app .ob-skip, .omnix-app .ob-link { text-decoration: underline; }
 .omnix-app .ob-item:hover, .omnix-app .ob-x:hover { background: var(--surface-sunken) !important; }
 
