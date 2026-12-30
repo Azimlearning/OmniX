@@ -202,6 +202,10 @@ export default function ManualCanvas() {
   const nodeRefs = useRef<Map<string, Konva.Node>>(new Map());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cropStart = useRef<{ x: number; y: number } | null>(null);
+  const roomRef = useRef<HTMLDivElement | null>(null);
+  const [room, setRoom] = useState(Infinity);
+  // Shown smaller on a narrow screen. Konva corrects the pointer for this, and exports keep full size.
+  const shown = Math.min(1, room / (canvasSize.width + 2));
 
   const selected = layers.find((l) => l.id === selectedId) ?? null;
 
@@ -217,6 +221,14 @@ export default function ManualCanvas() {
     tr.getLayer()?.batchDraw();
     // The transformer is unmounted while erasing or cropping, so re-attach when it comes back.
   }, [selectedId, layers, maskMode, cropMode]);
+
+  useEffect(() => {
+    const element = roomRef.current;
+    if (!element) return;
+    const watcher = new ResizeObserver(([entry]) => setRoom(entry.contentRect.width));
+    watcher.observe(element);
+    return () => watcher.disconnect();
+  }, []);
 
   useEffect(() => {
     const stop = () => {
@@ -674,9 +686,11 @@ export default function ManualCanvas() {
         </div>
       )}
 
+      <div ref={roomRef}>
       <div
         data-tour="canvas-stage"
-        className="border inline-block max-w-full overflow-auto"
+        className="border overflow-hidden"
+        style={{ width: canvasSize.width * shown + 2, height: canvasSize.height * shown + 2 }}
         tabIndex={0}
         role="group"
         aria-label="Canvas. Arrow keys move the selected layer, Delete removes it, Escape deselects."
@@ -686,6 +700,7 @@ export default function ManualCanvas() {
       >
         <Stage
           ref={stageRef}
+          style={{ transform: `scale(${shown})`, transformOrigin: '0 0' }}
           width={canvasSize.width}
           height={canvasSize.height}
           onPointerDown={(e) => {
@@ -774,6 +789,7 @@ export default function ManualCanvas() {
             )}
           </Layer>
         </Stage>
+      </div>
       </div>
       <p className="text-sm break-words" role="status">{status}</p>
     </section>
