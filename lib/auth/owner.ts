@@ -13,6 +13,24 @@ async function sign(value: string, secret: string): Promise<string> {
   return base64Url(new Uint8Array(signature));
 }
 
+/** Compares without revealing, through timing, how much of a guess was right. */
+async function sameText(a: string, b: string): Promise<boolean> {
+  const secret = crypto.randomUUID();
+  const [left, right] = await Promise.all([sign(a, secret), sign(b, secret)]);
+  let difference = 0;
+  for (let index = 0; index < left.length; index++) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  return difference === 0;
+}
+
+export async function isOwnerPassword(guess: unknown, password: string): Promise<boolean> {
+  return typeof guess === 'string' && sameText(guess, password);
+}
+
+/** Where to go after signing in: a page of this site, never another one. */
+export function safeNextPath(next: string | null | undefined): string {
+  return next && /^\/(?![/\\])/.test(next) && !next.startsWith('/login') ? next : '/';
+}
+
 export function ownerPassword(): string | undefined {
   return process.env.OMNIX_OWNER_PASSWORD;
 }
@@ -27,7 +45,7 @@ export async function verifyOwnerSession(value: string | undefined, secret: stri
   const [expiresAtText, signature] = value.split('.');
   const expiresAt = Number(expiresAtText);
   if (!Number.isSafeInteger(expiresAt) || expiresAt <= Math.floor(Date.now() / 1000) || !signature) return false;
-  return signature === await sign(expiresAtText, secret);
+  return sameText(signature, await sign(expiresAtText, secret));
 }
 
 export const OWNER_SESSION_COOKIE = 'omnix_owner_session';

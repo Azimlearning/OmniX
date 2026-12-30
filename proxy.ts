@@ -10,7 +10,8 @@ export async function proxy(request: NextRequest) {
   if (!password) {
     return process.env.VERCEL === '1'
       ? new NextResponse('OmniX owner access has not been configured.', { status: 503 })
-      : NextResponse.next();
+      // Nothing to sign in to, so the sign-in page would be a dead end.
+      : request.nextUrl.pathname === '/login' ? NextResponse.redirect(new URL('/', request.url)) : NextResponse.next();
   }
 
   if (PUBLIC_PATHS.has(request.nextUrl.pathname)) return NextResponse.next();
@@ -19,7 +20,9 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/api/')) {
     return NextResponse.json({ error: 'Owner sign-in required' }, { status: 401 });
   }
-  return NextResponse.redirect(new URL('/login', request.url));
+  const login = new URL('/login', request.url);
+  if (request.nextUrl.pathname !== '/') login.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`);
+  return NextResponse.redirect(login);
 }
 
 export const config = {
